@@ -1645,6 +1645,13 @@ function localNet(){const uid='L'+Math.random().toString(36).slice(2,10),bc=new 
 function netErr(e,what){const c=e&&e.code;
   return c==='permission-denied'?`The server refused that (${what}). Check that the Firestore rules in firestore.rules are published.`:
     c==='resource-exhausted'?'The server has hit its usage limit. Try again later.':`Could not ${what} just now. Try again.`}
+// sync failures (position shares, watches) would otherwise be silent — surface them, throttled
+function syncWarn(e,what){if(!room)return;if(room.syncWarned&&now()-room.syncWarned<30)return;room.syncWarned=now();
+  const c=e&&e.code||'';
+  tip(c.indexOf('auth/')===0?'Multiplayer can’t sync: turn on Anonymous sign-in in the Firebase console (Authentication → Sign-in method), then reload the page.':
+    c==='permission-denied'?`Multiplayer can’t sync (${what}): the server refused it. Publish the rules in firestore.rules.`:
+    c==='resource-exhausted'?'The server has hit its usage limit; other players may not see you for a moment.':
+    `Multiplayer can’t sync (${what}) — check your connection.`);console.warn('[build] sync failed:',e)}
 const mpNote=s=>{$('#mpNote').textContent=s};
 let roomsUnsub=null,roomRows=[];
 async function renderMP(){renderServers();const u=pxUser(),nm=$('#mpName');nm.value=myName();nm.disabled=!!u;
@@ -1694,8 +1701,8 @@ async function joinRoom(code){code=cleanCode(code);if(code.length<4){mpNote('Ent
   room={code,d:null,net:n,uid:n.uid,sid:Math.random().toString(36).slice(2),seen:new Set(),chatSeen:new Set(),epoch:null,opsInit:false,chatInit:false,
     unsub:[],opsUnsub:null,host:false,lastSend:0,lastBeat:0,sent:'',hostBeat:now(),flushT:0};
   inGame=true;onRoomDoc(d);
-  room.unsub.push(n.watchRoom(code,onRoomDoc,()=>{}),n.watchPlayers(code,onPlayers,()=>{}),n.watchChat(code,onChat,()=>{}));
-  if(n.watchSkins){room.unsub.push(n.watchSkins(code,onSkins,()=>{}));if(skiURL)n.setSkin(code,skiURL).catch(e=>tip(netErr(e,'share your skin')))}
+  room.unsub.push(n.watchRoom(code,onRoomDoc,e=>syncWarn(e,'sync the room')),n.watchPlayers(code,onPlayers,e=>syncWarn(e,'see other players')),n.watchChat(code,onChat,()=>{}));
+  if(n.watchSkins){room.unsub.push(n.watchSkins(code,onSkins,e=>syncWarn(e,'share skins')));if(skiURL)n.setSkin(code,skiURL).catch(e=>tip(netErr(e,'share your skin')))}
   try{history.replaceState(null,'','?room='+code+(W!==128?'&size='+W:'')+(LOCALNET?'&net=local':''))}catch(e){}
   mpNote('');$('#chatlog').textContent='';chatLine(null,`Joined “${str(d.name,40)||'room'}”. Code ${code}. Press Enter to chat, hold Tab to see who is here.`);resume()}
 function onRoomDoc(d){if(!room)return;
@@ -1745,7 +1752,7 @@ function flushNet(){if(!room||room.epoch===null)return;if(!outSets.size&&!outFx.
     room.net.addOp(room.code,{e:room.epoch,by:room.uid,sid:room.sid,b,fx:k===0?fx:'',q:Date.now()*100+(k/12000|0)}).catch(e=>tip(netErr(e,'sync your blocks')))}}
 function sendState(t){if(!room)return;if(t-room.lastSend<.2)return;room.lastSend=t;
   const s={n:myName(),x:fx2(P.x),y:fx2(P.y),z:fx2(P.z),yw:Math.round(P.yaw*1000)/1000,pt:Math.round(P.pitch*1000)/1000,h:slots[sel],fl:!!P.fly,sw:swingCount,sk:encSkin(SK),mb:mobString(t),cr:carString(t),dr:!!driving};
-  const key=JSON.stringify(s);if(key===room.sent&&t-room.lastBeat<4)return;room.sent=key;room.lastBeat=t;room.net.setPlayer(room.code,s).catch(()=>{});
+  const key=JSON.stringify(s);if(key===room.sent&&t-room.lastBeat<4)return;room.sent=key;room.lastBeat=t;room.net.setPlayer(room.code,s).catch(e=>syncWarn(e,'share your position'));
   if(room.host&&t-room.hostBeat>60){room.hostBeat=t;room.net.updateRoom(room.code,{}).catch(()=>{})}}
 function onPlayers(entries){if(!room)return;const t=now(),ids=new Set();
   for(const [id,d] of entries){if(id===room.uid||!d||typeof d!=='object')continue;const x=+d.x,y=+d.y,z=+d.z;if(![x,y,z].every(Number.isFinite))continue;
