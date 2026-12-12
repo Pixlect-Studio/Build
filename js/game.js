@@ -123,7 +123,7 @@ T.gravel=tile((u,v)=>{const [d1,d2,id]=vor(u,v,8,31);if(d2-d1<.16)return nz([88,
 const holeT=tntSet([34,22,58],[150,90,255],(u,v)=>{const d=Math.hypot(u-8,v-8),a=Math.atan2(v-8,u-8);
   if(d<1.6)return [0,0,0];if(d<6&&Math.sin(a*2+d*1.3)>.2)return [150+d*12,90,255];if(d<6.4)return [20,12,34];return null});
 // underworld, water and desert tiles
-T.ash=tile((u,v)=>{const [d1,d2,id]=vor(u,v,5,41);if(d2-d1<.22)return nz([46,18,18],5);let c=mixc([92,38,36],[128,58,50],hash(id,3));
+T.ash=tile((u,v)=>{const [d1,d2,id]=vor(u,v,5,41);if(d2-d1<.22)return nz([150,152,166],5);let c=mixc([206,208,220],[236,238,246],hash(id,3));// the Rift's pale stone
   if(tn(u,v,.5,42)>.62)c=mul(c,.82);return nz(mul(c,1.06-d1*.07),8)});
 T.magma=tile((u,v)=>{const [d1,d2]=vor(u,v,4,43);if(d2-d1<.3)return nz([70,22,12],6);return nz(mixc([255,104,18],[255,206,70],clamp(tn(u,v,.5,44)*1.3-d1*.25,0,1)),10)});
 T.ember=tile((u,v)=>{const a=Math.abs(((u+v*.5)%5.3)-2.6),b=Math.abs(((u*.6-v)%4.1+4.1)%4.1-2);if(a<.35||b<.3)return [255,236,190];
@@ -131,7 +131,7 @@ T.ember=tile((u,v)=>{const a=Math.abs(((u+v*.5)%5.3)-2.6),b=Math.abs(((u*.6-v)%4
 T.bone=tile((u,v)=>{if(u%4<.3)return nz([196,186,160],4);return nz(mixc([226,220,198],[242,238,222],tn(u,v,.25,46)),5)},.06);
 T.cap=tile((u,v)=>{const [d1]=vor(u,v,3,47);if(d1<.55)return nz([246,226,200],6);return nz(mixc([150,22,36],[196,44,52],tn(u,v,.5,48)),8)});
 T.rift=tile((u,v)=>{const dx=u-8,dy=v-8,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx),s=Math.sin(a*3+r*1.1);
-  const c=mixc([84,24,170],[214,140,255],s*.5+.5);return [...nz(c,10).slice(0,3),s>.75?240:205]});
+  const c=mixc([196,204,222],[255,255,255],s*.5+.5);return [...nz(c,6).slice(0,3),s>.75?235:190]});
 T.water=tile((u,v)=>{const w=tn(u,v,.5,49);const c=mixc([34,92,190],[72,140,226],w);if(Math.abs(tn(u,v,.25,50)-.5)<.03)return [150,200,250,190];return [...nz(c,4).slice(0,3),165]});
 T.cactusSide=tile((u,v)=>{const f=u%4;if(f<.4)return nz([30,92,40],5);if(f>1.8&&f<2.2&&(v*2|0)%3===0)return [236,232,190];return nz(mixc([56,140,62],[78,168,78],tn(u,v,.5,51)),6)});
 T.cactusTop=tile((u,v)=>{const d=Math.max(Math.abs(u-8),Math.abs(v-8));if(d>7.4)return nz([30,92,40],4);if(d%3<.4)return nz([46,120,54],4);return nz([70,160,74],6)});
@@ -215,16 +215,17 @@ function portal(x,y,z){for(let dy=0;dy<5;dy++)for(let dx=0;dx<4;dx++){const edge
 let villages=[],city=null;
 // which structures generate: a Create World choice, saved with the world (multiplayer worlds have all of them)
 let structures={village:true,city:true,castle:true};
+const ALL_STRUCTS={village:true,city:true,castle:true};
+const structOn=k=>room?true:!!structures[k];
 function generate(){world.fill(0);shapes.fill(0);villages=[];city=null;genUnderworld();
   const HM=new Int16Array(W*D),BI=new Array(W*D);
   for(let z=0;z<D;z++)for(let x=0;x<W;x++){const h=heightAt(x,z),b=biomeAt(x,z);HM[x+z*W]=h;BI[x+z*W]=b;surfaceColumn(x,z,h,b)}
-  if(room||structures.village)genVillages(HM,BI);
-  if(structures.city)genCity(HM);
+  if(structOn('village'))genVillages(HM,BI);
+  if(structOn('city'))genCity(HM,BI);
   for(let z=3;z<D-3;z++)for(let x=3;x<W-3;x++){const b=BI[x+z*W],h=HM[x+z*W],p=b==='forest'?.035:b==='desert'?.006:b==='snow'?.012:.009;
     if(hash(x*3+7,z*5+1)>=p||Math.hypot(x-C,z-C)<=24||h<=SEA+1||h>=BASE+36)continue;
     if(villages.some(v=>Math.hypot(x-v.x,z-v.z)<14))continue;
     if(city&&Math.hypot(x-city.x,z-city.z)<30)continue;
-    if(x>=C-26&&x<=C-2&&z>=C+5&&z<=C+29)continue;// keep the castle grounds clear
     tree(x,h,z,b)}
   const g=FLAT+1;
   for(let y=g;y<g+12;y++)for(let z=C-10;z<=C-6;z++)for(let x=C+6;x<=C+10;x++){
@@ -236,7 +237,7 @@ function generate(){world.fill(0);shapes.fill(0);villages=[];city=null;genUnderw
   for(let y=g;y<g+4;y++)wset(C-4,y,C-9,COBBLE);wset(C-4,g+4,C-9,CLUSTER);
   for(let z=C+2;z<=C+4;z++)for(let x=C+6;x<=C+8;x++)wset(x,g,z,GOLD);wset(C+7,g+1,C+3,LAMP);
   for(let k=0;k<4;k++)wset(C-6+k,g+(k>>1),C-2,STONEBRICK,k%2?0:1);// a little slab staircase
-  if(structures.castle)genCastle(g);
+  if(structOn('castle'))genCastle();
   // the rift portal to the Underworld, and its twin down below
   portal(C-12,g,C+12);undergroundPortal(C-12,C+12)}
 function undergroundPortal(x,z){let f=BASE-3;while(f>2&&world[idx(x+1,f,z)])f--;while(f>1&&!world[idx(x+1,f-1,z)])f--;
@@ -244,9 +245,52 @@ function undergroundPortal(x,z){let f=BASE-3;while(f>2&&world[idx(x+1,f,z)])f--;
   portal(x,f,z)}
 function flatWorld(){world.fill(0);shapes.fill(0);villages=[];city=null;genUnderworld(true);
   for(let z=0;z<D;z++)for(let x=0;x<W;x++)for(let y=BASE;y<=FLAT;y++)world[idx(x,y,z)]=y<FLAT-3?STONE:y<FLAT?DIRT:GRASS;
-  if(structures.city)genCity(null,FLAT);
-  if(structures.castle)genCastle(FLAT+1);
+  if(structOn('city'))genCity(null,null);
+  if(structOn('castle'))genCastle();
   portal(C-12,FLAT+1,C+12);undergroundPortal(C-12,C+12)}
+
+/* ---------- city: a grid of streets and towers on levelled ground ---------- */
+function genCity(HM,BI){const R=16;let tries=0;
+  while(!city&&tries++<300){const a=hash(tries,71)*6.283,r=R+26+hash(tries,72)*Math.max(0,W/2-R-34),cx=Math.round(C+Math.cos(a)*r),cz=Math.round(C+Math.sin(a)*r);
+    if(cx-R<4||cz-R<4||cx+R>W-5||cz+R>D-5||villages.some(v=>Math.hypot(v.x-cx,v.z-cz)<R+14))continue;
+    let g=FLAT;if(HM){const hs=[];let wet=0;for(let dz=-R;dz<=R;dz+=4)for(let dx=-R;dx<=R;dx+=4){const h=HM[cx+dx+(cz+dz)*W];hs.push(h);if(h<=SEA+1)wet++}
+      if(wet>hs.length*.25)continue;hs.sort((p,q)=>p-q);g=clamp(hs[hs.length>>1],SEA+2,BASE+30)}
+    buildCity(cx,cz,g,R)}}
+function buildCity(cx,cz,g,R){city={x:cx,z:cz,g};
+  for(let dz=-R;dz<=R;dz++)for(let dx=-R;dx<=R;dx++){const x=cx+dx,z=cz+dz;
+    for(let y=BASE+1;y<g;y++)if(!world[idx(x,y,z)]||world[idx(x,y,z)]===WATER)wset(x,y,z,STONE);
+    const road=(dx+R)%11<3||(dz+R)%11<3;wset(x,g,z,road?BASALT:STONEBRICK);
+    if(road&&((dx+R)%11===1||(dz+R)%11===1)&&(dx+dz)%4===0)wset(x,g,z,QUARTZ);// lane markings
+    for(let y=g+1;y<g+32;y++)wset(x,y,z,0)}
+  const WALLS=[BRICK,QUARTZ,STONEBRICK,COBBLE,TERRA,COPPER];
+  for(let bz=-R+3;bz+7<=R;bz+=11)for(let bx=-R+3;bx+7<=R;bx+=11){const wall=WALLS[(hash(cx+bx,cz+bz*3)*WALLS.length)|0],
+      tall=4+((hash(bx+cx*7,bz)*4)|0)*3,x0=cx+bx,z0=cz+bz;
+    for(let y=g+1;y<=g+tall;y++)for(let dz=0;dz<8;dz++)for(let dx=0;dx<8;dx++){const edge=dx===0||dx===7||dz===0||dz===7;
+      if(!edge){if((y-g)%3===0)wset(x0+dx,y,z0+dz,PLANKS);continue}// floors
+      const corner=(dx===0||dx===7)&&(dz===0||dz===7),win=!corner&&(y-g)%3===2&&(dx+dz)%2===1;wset(x0+dx,y,z0+dz,win?GLASS:wall)}
+    for(let dz=0;dz<8;dz++)for(let dx=0;dx<8;dx++)wset(x0+dx,g+tall+1,z0+dz,dx===0||dx===7||dz===0||dz===7?wall:STONEBRICK);
+    for(let y=g+1;y<=g+2;y++){wset(x0+3,y,z0,0);wset(x0+4,y,z0,0);wset(x0+3,y,z0+1,0);wset(x0+4,y,z0+1,0)}// front door
+    wset(x0+3,g+tall+2,z0+3,LAMP);wset(x0+4,g+tall+2,z0+4,LAMP)}
+  for(let dz=-R+1;dz<=R;dz+=11)for(let dx=-R+1;dx<=R;dx+=11){wset(cx+dx,g+1,cz+dz,COBBLE);wset(cx+dx,g+2,cz+dz,COBBLE);wset(cx+dx,g+3,cz+dz,LAMP)}}// street lamps
+
+/* ---------- Empire Castle: a pale fortress in the Rift, built around the arrival portal ---------- */
+function genCastle(){const x0=C-24,x1=C,z0=C+1,z1=C+25,fl=6,top=BASE-3;
+  for(let z=z0-2;z<=z1+2;z++)for(let x=x0-2;x<=x1+2;x++){for(let y=1;y<fl;y++)wset(x,y,z,y===fl-1?ASH:STONE);wset(x,fl,z,QUARTZ);for(let y=fl+1;y<=top;y++)wset(x,y,z,0)}
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const wall=x===x0||x===x1||z===z0||z===z1;
+    if(!wall){if((x+z)%6===0)wset(x,fl,z,OBSIDIAN);continue}// floor inlay
+    for(let y=fl+1;y<=fl+8;y++)wset(x,y,z,y===fl+4?OBSIDIAN:QUARTZ);if((x+z)%2===0)wset(x,fl+9,z,QUARTZ)}// walls and crenellations
+  for(const [tx,tz] of [[x0,z0],[x1,z0],[x0,z1],[x1,z1]])// corner towers
+    for(let y=fl+1;y<=Math.min(fl+13,top);y++)for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const e=Math.abs(dx)===2||Math.abs(dz)===2;
+      if(y===fl+13){if(e&&(dx+dz)%2===0)wset(tx+dx,y,tz+dz,QUARTZ);continue}
+      if(y===fl+12)wset(tx+dx,y,tz+dz,OBSIDIAN);else if(e)wset(tx+dx,y,tz+dz,(y-fl)%4===3&&(dx===0||dz===0)?GLASS:QUARTZ);else wset(tx+dx,y,tz+dz,0)}
+  for(let y=fl+1;y<=fl+4;y++)for(let x=C-14;x<=C-10;x++)wset(x,y,z1,y===fl+4&&(x===C-14||x===C-10)?QUARTZ:0);// south gate
+  // the throne keep at the south end of the courtyard
+  const kx0=C-19,kx1=C-5,kz0=C+16,kz1=C+21;
+  for(let y=fl+1;y<=fl+7;y++)for(let z=kz0;z<=kz1;z++)for(let x=kx0;x<=kx1;x++){const e=x===kx0||x===kx1||z===kz0||z===kz1;
+    wset(x,y,z,y===fl+7?(e?OBSIDIAN:QUARTZ):e?((y-fl)%3===2&&x%3===0?GLASS:STONEBRICK):0)}
+  for(let y=fl+1;y<=fl+3;y++){wset(C-12,y,kz0,0);wset(C-12,y,kz1,0)}
+  for(let x=C-13;x<=C-11;x++)wset(x,fl+1,kz0+3,GOLD);wset(C-12,fl+2,kz0+4,GOLD);wset(C-12,fl+3,kz0+4,GOLD);// the throne
+  for(const [lx,lz] of [[C-20,C+5],[C-4,C+5],[C-20,C+13],[C-4,C+13]]){for(let y=fl+1;y<=fl+3;y++)wset(lx,y,lz,OBSIDIAN);wset(lx,fl+4,lz,LAMP)}}
 
 /* ---------- villages (Villagers Mod) ---------- */
 function genVillages(HM,BI){const want=W===128?1:W===256?3:5;let tries=0;
@@ -400,7 +444,7 @@ function updateSky(dt){if(S.daycycle)tod=(tod+dt/1200)%1;
   // the Underworld and underwater have their own air
   const cb=inGame?get(Math.floor(camera.position.x),Math.floor(camera.position.y),Math.floor(camera.position.z)):0;
   envMode=cb===WATER?2:inGame&&camera.position.y<BASE-.5?1:0;
-  if(envMode===1){skyC.set(0x3a0f0c);light=.78;scene.fog.near=6;scene.fog.far=52}
+  if(envMode===1){skyC.set(0xe9ecf3);light=.92;scene.fog.near=4;scene.fog.far=46}// the Rift: a pale white haze
   else if(envMode===2){skyC.set(0x1d4f9a);scene.fog.near=1;scene.fog.far=16}
   else{scene.fog.near=50;scene.fog.far=W>128?170:125}
   sun.visible=moon.visible=stars.visible=envMode===0;for(const c of clouds)c.visible=envMode===0;
@@ -948,7 +992,7 @@ function updateMobs(dt,t){updateGhosts(dt);for(const m of mobs.slice()){const T_
 function naturalMobs(n){if(!S.mobs)return;let tries=0;while(n>0&&tries++<200){const a=Math.random()*6.283,r=10+Math.random()*W*.36,x=Math.floor(C+Math.cos(a)*r),z=Math.floor(C+Math.sin(a)*r);
   let y=H-1;while(y>0&&!get(x,y-1,z))y--;if(get(x,y-1,z)!==GRASS)continue;spawnMob((Math.random()*4)|0,x+.5,y,z+.5);n--}}
 // villagers (Villagers Mod): they live in villages, chat, and complain when hit
-function spawnVillagers(){if(!modOn('villagers'))return;for(const v of villages)for(let i=0;i<5;i++){const a=i/5*6.283+.4,r=3.5;
+function spawnVillagers(){for(const v of villages)for(let i=0;i<5;i++){const a=i/5*6.283+.4,r=3.5;
   const m=spawnMob(4,v.x+.5+Math.cos(a)*r,v.g+1,v.z+.5+Math.sin(a)*r,(Math.random()*8)|0);if(m){m.hx=v.x+.5;m.hz=v.z+.5}}}
 const SAY={
   hello:['Hello!','Oh, hi there!','Welcome, traveller!','Nice day, isn’t it?','Hey! Long time no see.','Greetings, builder!'],
@@ -1049,7 +1093,7 @@ const MODS=[
   {id:'cars',name:'Car Mod',items:[CAR],desc:'Right click the ground to drop a car. Right click it or press Q to get in. W and S drive, A and D steer, Space brakes. Drive fast into a wall to smash through it.'},
   {id:'jetpack',name:'Jetpack Mod',items:[JETPACK],desc:'Hold the jetpack and hold Space to fly up on a jet of flame.'},
   {id:'blackhole',name:'Black Hole TNT',items:[BHOLE],desc:'A TNT that opens a black hole. It swallows blocks, animals and pixels for four seconds, then blows up.'},
-  {id:'villagers',name:'Villagers Mod',items:[EGG0+4],desc:'New island worlds get villages with houses, a well and lamp posts. Villagers wander, chat and talk out loud (text to speech). Hit one and it will ask you why. Right click a villager to talk.'},
+  {id:'villagers',name:'Villagers Mod',items:[EGG0+4],desc:'Adds the villager spawn egg. Villages come from Create World → Structures. Villagers wander, chat and talk out loud (text to speech). Hit one and it will ask you why. Right click a villager to talk.'},
   {id:'fireworks',name:'Fireworks Mod',items:[FIREWORK],desc:'Click to launch fireworks. Every one bursts in its own colours.'}];
 const MOD_ITEMS={[BLASTER]:['Pixel blaster','guns'],[ROCKETL]:['Rocket launcher','guns'],[CAR]:['Car','cars'],[JETPACK]:['Jetpack','jetpack'],[FIREWORK]:['Firework','fireworks']};
 S.mods=S.mods&&typeof S.mods==='object'?{...S.mods}:{};
@@ -1370,10 +1414,11 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 document.addEventListener('pointerlockerror',lockFail);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;initAudio();sfx.click();const g=b.dataset.go;g==='back'?back():show(g)});
 
-function startGame(kind,opts){opts=opts||{};leaveRoom(true);leaveVisit();clearEntities();
+function startGame(kind,opts){opts=opts||{};leaveRoom(true);leaveVisit();clearEntities();structures={...ALL_STRUCTS,...(opts.structures||{})};
   if(kind==='continue'&&loadSP(opts.id)){}
   else{kind=kind==='flat'?'flat':'island';curWorld={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:str(opts.name,24)||'New world'};
     if(kind==='island'){generate();blasted=0;spawnAt(C+.5,C+6.5);naturalMobs(10);spawnVillagers()}else{flatWorld();blasted=0;spawnAt(C+.5,C+6.5);naturalMobs(6)}}
+  structures={...ALL_STRUCTS};
   dirtyAll();undo=[];lastBoomAct=null;inGame=true;resume();try{localStorage.setItem('build:hasWorld','1')}catch(e){}saveSP()}
 function spawnAt(x,z){let y=H-1;while(y>0&&!get(Math.floor(x),y-1,Math.floor(z)))y--;Object.assign(P,{x,y,z,vx:0,vy:0,vz:0,yaw:0,pitch:-.12,fly:false})}
 function quitToTitle(){saveSP();leaveRoom(true);leaveVisit();inGame=false;clearEntities();generate();dirtyAll();undo=[];show('title')}
@@ -1384,11 +1429,12 @@ $('#spContinue').onclick=()=>startGame('continue');
 for(const [b,k] of [['#spIsland','island'],['#spFlat','flat']])$(b).onclick=()=>openCreate(k);
 
 /* ---------- create world: pick the level data before the world opens ---------- */
-function openCreate(type){$('#cwType').value=type;$('#cwSize').value=W;$('#cwName').value='';show('createW');setTimeout(()=>$('#cwName').focus(),0)}
-$('#cwCreate').onclick=()=>{const name=$('#cwName').value.trim().slice(0,24)||'New world',type=$('#cwType').value==='flat'?'flat':'island',size=+$('#cwSize').value;
-  if(size!==W){S.worldSize=size;saveS();try{localStorage.setItem('build:pendCreate',JSON.stringify({type,name}))}catch(e){}
+function openCreate(type){$('#cwType').value=type;$('#cwSize').value=W;$('#cwName').value='';for(const k of ['cwVillage','cwCity','cwCastle'])$('#'+k).checked=true;show('createW');setTimeout(()=>$('#cwName').focus(),0)}
+$('#cwCreate').onclick=()=>{const name=$('#cwName').value.trim().slice(0,24)||'New world',type=$('#cwType').value==='flat'?'flat':'island',size=+$('#cwSize').value,
+    structures={village:$('#cwVillage').checked,city:$('#cwCity').checked,castle:$('#cwCastle').checked};
+  if(size!==W){S.worldSize=size;saveS();try{localStorage.setItem('build:pendCreate',JSON.stringify({type,name,structures}))}catch(e){}
     tip('Loading a '+size+' × '+size+' world…');setTimeout(()=>{location.href=location.pathname+(LOCALNET?'?net=local':'')},400);return}
-  startGame(type,{name})};
+  startGame(type,{name,structures})};
 
 /* ---------- saved worlds: play, export to a file, or delete ---------- */
 function renderWorlds(){const box=$('#worldList');box.textContent='';const l=listWorlds().sort((a,b)=>(b.at||0)-(a.at||0));
@@ -2061,11 +2107,11 @@ setInterval(()=>{if(room&&inGame){flushNet();sendState(now())}},1000);// keeps y
 generate();dirtyAll();drawHotbar();naturalMobs(12);spawnVillagers();
 ['resScale','fog','clouds','bright'].forEach(applyS);applyPack();
 let pendCreate=null;try{pendCreate=JSON.parse(localStorage.getItem('build:pendCreate')||'null')}catch(e){}
-if(pendCreate){localStorage.removeItem('build:pendCreate');setTimeout(()=>startGame(pendCreate.type==='flat'?'flat':'island',{name:pendCreate.name}),100)}
+if(pendCreate){localStorage.removeItem('build:pendCreate');setTimeout(()=>startGame(pendCreate.type==='flat'?'flat':'island',{name:pendCreate.name,structures:pendCreate.structures&&typeof pendCreate.structures==='object'?pendCreate.structures:null}),100)}
 if(QS.get('room')&&QS.get('size'))setTimeout(()=>joinRoom(QS.get('room')),600);
 show(new URLSearchParams(location.search).get('room')?'mp':'title');
 requestAnimationFrame(frame);
-window.__build={P,S,world,shapes,get:get,explode,lit,remotes,get room(){return room},get mode(){return mode},get phigh(){return phigh},startGame,joinRoom,show,setBlock,idx,TNT,NUKE,MEGA,DRILL,SAND,GRAVEL,OBSIDIAN,mobs,spawnMob,flyers,get SK(){return SK},puppets,get target(){return target},
+window.__build={P,S,world,shapes,get:get,get city(){return city},get villages(){return villages},explode,lit,remotes,get room(){return room},get mode(){return mode},get phigh(){return phigh},startGame,joinRoom,show,setBlock,idx,TNT,NUKE,MEGA,DRILL,SAND,GRAVEL,OBSIDIAN,mobs,spawnMob,flyers,get SK(){return SK},puppets,get target(){return target},
   BHOLE,BLASTER,ROCKETL,CAR,JETPACK,FIREWORK,cars,carPuppets,rockets,holes,fireworks,spawnCar,enterCar,exitCar,get driving(){return driving},get slots(){return slots},
   select,fireBlaster,keys,get SKI(){return SKI},skinImgs,act,spawnLit,
   mods:{list:userMods,activate:activateMod,deactivate:deactivateMod,save:saveUserMods,active:activeMods}};
