@@ -3,7 +3,7 @@
 Build is a static site:
 
 - `index.html`: page, menus and styles
-- `js/game.js`: the game (world, 64 × 64 block textures, slabs, TNT, pixel explosions, menus, multiplayer, contest UI)
+- `js/game.js`: the game (world, 64 × 64 block textures, slabs, TNT, pixel explosions, menus, servers, multiplayer, contest UI)
 - `js/backend.js`: Firebase project `build-e019d` (contest storage and multiplayer rooms)
 - `js/login.js`: PIXLECT sign-in
 
@@ -40,9 +40,14 @@ No Firestore indexes are needed.
 
 ## The world
 
-- Sizes: 128, 256 or 384 blocks square (Settings → World size), 92 blocks tall. Each size keeps
-  its own singleplayer save. Worlds saved before this version (128 × 64) are lifted up and get an
+- Sizes: 128, 256 or 384 blocks square (Create World, or Settings → World size), 92 blocks tall. Each size keeps its own singleplayer saves. Worlds saved before this version (128 × 64) are lifted up and get an
   Underworld dug in under them the first time you continue.
+- **Create World:** Singleplayer → New island/flat world opens a Create World screen (name, world type, world size). Game mode: **Sandbox**; multiplayer has access of **Limited (PvP)**.
+- **My worlds:** every world saves to its own slot in the browser's cache automatically. The Singleplayer menu lists them — play, export to a `.buildworld.json` file, import a world file, or delete. The old single save moves into its own slot on first run.
+- **Servers:** Multiplayer has always-on servers (Build Park, Tower Blast, Build Arena) anyone can join without a code. The first player to enter a server creates its room; joiners get the room's world size applied.
+- **Resource packs:** Packs on the main menu recolours every block texture (Default, Pastel, Noir, Golden hour, Negative). The pick saves with your settings.
+- **Video settings:** Settings → Video has resolution scale, render distance, brightness, clouds, view bobbing, field of view and ray tracing. Controls has auto-jump. F1 is photo mode (hides the interface).
+- **Mods:** every mod starts switched off. **Upload mod file (JS)** in the Mods menu runs your own `.js` mod with a `Build` object (`onTick`, `onKey`, `player`, `getBlock`/`setBlock`, `tip`, `particles`, `onDisable`, `THREE`, `scene`, `camera`). Uploaded mods stay in the list until removed.
 - y 0–27 is the Underworld; rift portals connect it to the surface.
 - Ray tracing (Settings, or the Y key) needs WebGL 2. If the graphics card gives up, the game
   switches it off and reloads.

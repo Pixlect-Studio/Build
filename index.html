@@ -131,6 +131,7 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
 .pixlect-names{display:flex;flex-direction:column;line-height:1.2}.pixlect-names small{opacity:.7;font-size:12px}
 #pixlect-login[hidden]{display:none}
 .mine{font-size:13px;font-weight:800;color:#5fd36a;text-align:center}
+body.photo #cross,body.photo #info,body.photo #hotbar,body.photo #chatlog,body.photo #visit{display:none!important}
 @media(max-width:640px){.slot{width:34px;height:34px}.slot img{width:24px;height:24px}#hotbar{gap:3px}
   .entry{grid-template-columns:1fr}.entry .th{width:100%}.acts{flex-direction:row;flex-wrap:wrap}.set{grid-template-columns:1fr auto}}
 </style></head><body>
@@ -147,7 +148,7 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
   <button class="btn" data-go="sp">Singleplayer</button>
   <button class="btn alt" data-go="mp">Multiplayer</button>
   <button class="btn grn" data-go="contest">Build contest</button>
-  <div class="row"><button class="btn dark sm" data-go="skin">Skin</button><button class="btn dark sm" data-go="mods">Mods</button><button class="btn dark sm" data-go="settings">Settings</button><button class="btn dark sm" data-go="help">How to play</button></div>
+  <div class="row"><button class="btn dark sm" data-go="skin">Skin</button><button class="btn dark sm" data-go="mods">Mods</button><button class="btn dark sm" data-go="packs">Packs</button><button class="btn dark sm" data-go="settings">Settings</button><button class="btn dark sm" data-go="help">How to play</button></div>
   <p class="foot">Needs a keyboard and mouse. Your singleplayer world saves in this browser.</p>
 </div></div>
 
@@ -159,6 +160,23 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
     <button class="btn dark" id="spFlat">New flat world</button>
   </div>
   <p class="note" id="spNote" style="margin-top:14px"></p>
+  <section class="box" style="margin-top:14px"><h3>My worlds</h3>
+    <p class="note">Every world you make saves to this browser’s cache automatically. Export one to share it as a file.</p>
+    <div id="worldList"></div>
+    <div class="row" style="margin-top:10px"><button class="sbtn ghost" id="wImport">Import world file</button><input type="file" id="wFile" accept=".json,application/json" hidden></div>
+  </section>
+</div></div>
+
+<div id="createW" class="overlay hide"><div class="card">
+  <div class="chead"><h2>Create world</h2><button class="sbtn ghost" data-go="back">Cancel</button></div>
+  <div class="row"><label class="note" for="cwName">World name</label><input id="cwName" maxlength="24" placeholder="My world"></div>
+  <div class="row" style="margin-top:10px">
+    <select id="cwType" aria-label="World type"><option value="island">Island world</option><option value="flat">Flat world</option></select>
+    <select id="cwSize" aria-label="World size"><option value="128">Normal (128 × 128)</option><option value="256">Big (256 × 256)</option><option value="384">Huge (384 × 384)</option></select></div>
+  <section class="box"><h3>Game mode</h3>
+    <p><b>Sandbox</b> — build and blast freely.</p>
+    <p class="note">Multiplayer has access of <b>Limited (PvP)</b>.</p></section>
+  <button class="btn grn" id="cwCreate" style="margin-top:6px">Create world</button>
 </div></div>
 
 <div id="mp" class="overlay hide"><div class="card">
@@ -166,13 +184,15 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
   <p>Build and blast together. Everyone in a room shares one world.</p>
   <div class="row"><label class="note" for="mpName">Your name</label><input id="mpName" maxlength="24"></div>
   <p class="note" id="mpNameNote" style="margin-top:6px"></p>
+  <section class="box"><h3>Servers</h3><p class="note">Always-on worlds anyone can join — no code needed.</p><div id="serverList"></div></section>
   <section class="box"><h3>Join a room</h3>
     <div class="row"><input id="jCode" maxlength="6" placeholder="Room code, like K7QXP" aria-label="Room code" style="text-transform:uppercase"><button class="btn sm" id="jBtn">Join</button></div></section>
   <section class="box"><h3>Create a room</h3>
     <div class="row"><input id="rName" maxlength="40" aria-label="Room name">
       <select id="rWorld" aria-label="World type"><option value="island">Island world</option><option value="flat">Flat world</option></select></div>
     <div class="row" style="margin-top:10px"><label class="row note" style="gap:8px"><input type="checkbox" id="rPub" checked> Show in the public room list</label>
-      <button class="btn grn sm" id="rCreate">Create room</button></div></section>
+      <button class="btn grn sm" id="rCreate">Create room</button></div>
+    <p class="note" style="margin-top:10px">Game mode: Sandbox · Multiplayer has access of <b>Limited (PvP)</b>.</p></section>
   <p class="cnote" id="mpNote" role="status"></p>
   <h3>Public rooms</h3><div id="roomList"></div>
 </div></div>
@@ -181,7 +201,7 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
   <div class="chead"><h2>Paused</h2></div>
   <div class="menu" style="width:100%">
     <button class="btn" id="resume">Resume</button>
-    <div class="row"><button class="btn dark sm" data-go="skin">Skin</button><button class="btn dark sm" data-go="mods">Mods</button><button class="btn dark sm" data-go="settings">Settings</button><button class="btn dark sm" data-go="help">How to play</button><button class="btn dark sm" data-go="contest">Contest</button></div>
+    <div class="row"><button class="btn dark sm" data-go="skin">Skin</button><button class="btn dark sm" data-go="mods">Mods</button><button class="btn dark sm" data-go="packs">Packs</button><button class="btn dark sm" data-go="settings">Settings</button><button class="btn dark sm" data-go="help">How to play</button><button class="btn dark sm" data-go="contest">Contest</button></div>
   </div>
   <section class="box hide" id="roomBox"><h3 id="roomName">Room</h3>
     <div class="row"><span class="code" id="roomCode"></span><button class="sbtn" id="copyInvite">Copy invite link</button></div>
@@ -218,6 +238,7 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
     <div><kbd>Z</kbd> undo a build or a blast</div>
     <div><kbd>F5</kbd> / <kbd>O</kbd> camera view</div>
     <div><kbd>F2</kbd> screenshot</div>
+    <div><kbd>F1</kbd> photo mode (hide the interface)</div>
     <div><kbd>Enter</kbd> chat · hold <kbd>Tab</kbd> players</div>
     <div><kbd>C</kbd> build contest · <kbd>V</kbd> vote</div>
     <div><kbd>H</kbd> leave a visited build</div>
@@ -231,8 +252,12 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
   <p>Settings → World size picks Normal, Big or Huge maps. Worlds now have plains, forests, deserts with cactus, snowy hills, mountains, lakes and a sea all round. Hold <kbd>Space</kbd> to swim up in water.</p>
   <h3>Ray tracing</h3>
   <p>Settings → Ray tracing (or <kbd>Y</kbd>) traces light through the blocks: real sun shadows, soft shadows in corners, and lamps, magma and crystals that light up what is around them.</p>
+  <h3>Servers and worlds</h3>
+  <p>Multiplayer has always-on <b>servers</b> anyone can join without a code, plus private rooms to share with a code. Every world you create — Sandbox in singleplayer, Limited (PvP) in multiplayer — saves to this browser’s cache automatically. Singleplayer → My worlds lists them: play, export to a file, or import a world file.</p>
+  <h3>Resource packs</h3>
+  <p>Open Packs from the menu to recolour every block texture: Default, Pastel, Noir, Golden hour or Negative.</p>
   <h3>Mods</h3>
-  <p>Open Mods from the menu to switch mods on or off and put their items in your hotbar.</p>
+  <p>Open Mods from the menu to switch mods on or off and put their items in your hotbar. Every mod starts switched off.</p>
   <ul>
     <li><b>Gun Mod:</b> the pixel blaster fires while you hold the mouse and shatters blocks into pixels. The rocket launcher fires rockets that explode.</li>
     <li><b>Car Mod:</b> right click to drop a car, then right click it or press <kbd>Q</kbd> to get in. <kbd>W</kbd> <kbd>S</kbd> drive, <kbd>A</kbd> <kbd>D</kbd> steer, <kbd>Space</kbd> brakes, the mouse turns the camera, <kbd>Q</kbd> gets out. Fast cars smash through walls.</li>
@@ -240,6 +265,8 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
     <li><b>Black hole TNT:</b> light it and it swallows everything nearby for four seconds, then explodes.</li>
     <li><b>Fireworks:</b> click to launch one.</li>
   </ul>
+  <h3>Custom mods (JS)</h3>
+  <p>In Mods, click <b>Upload mod file (JS)</b> to run your own .js mod. Your file runs with a <b>Build</b> object: <code>Build.onTick(fn)</code> runs every frame with the time passed, <code>Build.onKey(fn)</code> fires on key presses and releases (return <code>true</code> to block the key), <code>Build.player</code> is your position, <code>Build.getBlock(x,y,z)</code> and <code>Build.setBlock(x,y,z,id)</code> read and write blocks, <code>Build.tip(text)</code> shows a message, <code>Build.particles(x,y,z,n)</code> throws a little burst of pixels, and <code>Build.THREE</code>, <code>Build.scene</code> and <code>Build.camera</code> give you three.js. Call <code>Build.onDisable(fn)</code> to clean up when the mod is switched off. Uploaded mods stay in your list until you remove them.</p>
   <h3>Skins</h3>
   <p>Open Skin from the menu to paint your own, or upload a 64 × 64 PNG. Download the template to see where the head, body, arms and legs go.</p>
   <h3>Animals</h3>
@@ -271,8 +298,16 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
 
 <div id="mods" class="overlay hide"><div class="card">
   <div class="chead"><h2>Mods</h2><button class="sbtn" data-go="back">Done</button></div>
-  <p>Mods add new items to the palette (<kbd>E</kbd>). Switch one off and its items leave the palette and your hotbar.</p>
+  <p>Mods add new items to the palette (<kbd>E</kbd>). Every mod starts switched off — turn one on to add its items; switch it off and its items leave the palette and your hotbar.</p>
   <div id="modList"></div>
+  <div class="row" style="margin-top:14px"><button class="sbtn" id="modUpload">Upload mod file (JS)</button><input type="file" id="modFile" accept=".js,text/javascript" hidden>
+    <span class="note">Custom mods are .js files using the Build mod API (see How to play). They run in your browser and stay in your mod list.</span></div>
+</div></div>
+
+<div id="packs" class="overlay hide"><div class="card">
+  <div class="chead"><h2>Resource packs</h2><button class="sbtn" data-go="back">Done</button></div>
+  <p>A resource pack recolours every block texture in the game. Your pick saves with your settings.</p>
+  <div id="packList" class="row"></div>
 </div></div>
 
 <div id="inv" class="overlay hide"><div class="card">

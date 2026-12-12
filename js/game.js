@@ -17,10 +17,12 @@ addEventListener('error',e=>{if(!e.message||/Script error|WebGL/.test(e.message)
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 
 /* ============================ settings ============================ */
-const DEF={physics:true,water:true,pixels:true,pixelSize:32,pixelAmount:1,rubble:true,mobs:true,shake:true,bob:true,hand:true,fov:75,sens:1,invert:false,
-  volume:.8,daycycle:true,time:.3,name:'',mods:{},worldSize:128,rt:0,voices:true};
+const DEF={physics:true,water:true,pixels:true,pixelSize:32,pixelAmount:1,rubble:true,mobs:true,shake:true,bob:true,hand:true,fov:75,sens:1,invert:false,autojump:false,
+  volume:.8,daycycle:true,time:.3,name:'',mods:{},worldSize:128,rt:0,voices:true,resScale:1,fog:1,clouds:true,bright:1,pack:'default',modsWiped:false};
 const S={...DEF};
 try{const s=JSON.parse(localStorage.getItem('build:settings')||'{}');for(const k in DEF)if(typeof s[k]===typeof DEF[k])S[k]=s[k]}catch(e){}
+// every mod starts switched off (one-time reset of saved mod prefs too)
+if(!S.modsWiped){S.mods={};S.modsWiped=true;saveS()}
 if(!S.name)S.name='Builder'+(1000+Math.floor(Math.random()*9000));
 function saveS(){try{localStorage.setItem('build:settings',JSON.stringify(S))}catch(e){}}
 
@@ -269,9 +271,25 @@ function unrle(s,n){if(typeof s!=='string')return null;const w=new Uint8Array(n)
     if(!(v>=0)||!(k>0)||p+k>n||id>=B.length||sp>6)return null;w.fill(id,p,p+k);sh.fill(sp,p,p+k);p+=k}
   return p===n?[w,sh]:null}
 function unrleAll(s){const r=unrle(s,N);if(!r)return false;world.set(r[0]);shapes.set(r[1]);return true}
-function saveSP(){if(room||visiting||!inGame)return;try{localStorage.setItem(SAVEKEY,JSON.stringify({v:3,size:W,h:H,w:rleAll(),p:[P.x,P.y,P.z,P.yaw,P.pitch],b:blasted,
-  m:mobs.map(m=>[m.t,fx2(m.x),fx2(m.y),fx2(m.z),m.col])}))}catch(e){}}
-function loadSP(){try{const d=JSON.parse(localStorage.getItem(SAVEKEY)||'null');if(!d)return false;let dy=0;
+// each world saves to its own slot in the browser cache; build:worldList is the index
+let curWorld=null;// {id,name} — the slot the open world saves into
+function listWorlds(){try{const l=JSON.parse(localStorage.getItem('build:worldList')||'[]');return Array.isArray(l)?l.filter(w=>w&&typeof w.id==='string'):[]}catch(e){return[]}}
+function saveWorldList(l){try{localStorage.setItem('build:worldList',JSON.stringify(l.slice(0,30)))}catch(e){}}
+function loadWorldFile(id){try{return JSON.parse(localStorage.getItem('build:world:'+id)||'null')}catch(e){return null}}
+// one-time: move the old single save into its own named slot
+function importLegacySave(){try{const d=localStorage.getItem(SAVEKEY);if(!d)return;const l=listWorlds();
+  if(!l.some(w=>w.legacy)){const id='w'+Date.now().toString(36);localStorage.setItem('build:world:'+id,d);l.unshift({id,name:'My world',size:W,at:Date.now(),legacy:true});saveWorldList(l)}
+  localStorage.removeItem(SAVEKEY)}catch(e){}}
+function saveSP(){if(room||visiting||!inGame)return;writeWorld(curWorld&&curWorld.id,curWorld&&curWorld.name)}
+function writeWorld(id,name){if(!id)id='w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  try{localStorage.setItem('build:world:'+id,JSON.stringify({v:3,size:W,h:H,name:str(name,24)||'My world',w:rleAll(),p:[P.x,P.y,P.z,P.yaw,P.pitch],b:blasted,
+  m:mobs.map(m=>[m.t,fx2(m.x),fx2(m.y),fx2(m.z),m.col])}));
+  const l=listWorlds(),e=l.find(w=>w.id===id);if(e){e.at=Date.now();e.size=W}else l.unshift({id,name:str(name,24)||'My world',size:W,at:Date.now()});saveWorldList(l)}catch(e){tip('The world could not be saved: this browser’s cache is full')}}
+function loadSP(id){importLegacySave();let d=null;
+  try{if(id){d=loadWorldFile(id);if(d)curWorld={id,name:str(d.name,24)||'My world'}}
+  else{const l=listWorlds().filter(w=>w.size===W).sort((a,b)=>(b.at||0)-(a.at||0));
+    if(l.length){d=loadWorldFile(l[0].id);if(d)curWorld={id:l[0].id,name:str(l[0].name,24)||'My world'}}}}catch(e){}
+  if(!d)return false;let dy=0;
   if(d.v===3){if(d.size!==W||d.h!==H||!unrleAll(d.w))return false}
   else if(d.v===2&&W===128){// a world saved before the Underworld: lift it up and dig the Underworld under it
     const r=unrle(d.w,128*128*64);if(!r)return false;world.fill(0);shapes.fill(0);genUnderworld(true);
@@ -279,7 +297,7 @@ function loadSP(){try{const d=JSON.parse(localStorage.getItem(SAVEKEY)||'null');
     for(let i=BASE*W*D;i<(BASE+1)*W*D;i++)if(world[i]===BEDROCK)world[i]=STONE;dy=BASE}
   else return false;
   if(Array.isArray(d.m)){for(const a of d.m.slice(0,60))if(Array.isArray(a)&&a.length===5&&a.every(Number.isFinite)&&a[0]>=0&&a[0]<MOBS.length)spawnMob(a[0]|0,a[1],a[2]+dy,a[3],a[4])}else naturalMobs(8);
-  if(Array.isArray(d.p)&&d.p.every(Number.isFinite)){[P.x,P.y,P.z,P.yaw,P.pitch]=d.p;P.y+=dy}blasted=+d.b||0;return true}catch(e){return false}}
+  if(Array.isArray(d.p)&&d.p.every(Number.isFinite)){[P.x,P.y,P.z,P.yaw,P.pitch]=d.p;P.y+=dy}blasted=+d.b||0;return true}
 
 /* ============================ three.js ============================ */
 let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){
@@ -1026,7 +1044,7 @@ const MODS=[
   {id:'fireworks',name:'Fireworks Mod',items:[FIREWORK],desc:'Click to launch fireworks. Every one bursts in its own colours.'}];
 const MOD_ITEMS={[BLASTER]:['Pixel blaster','guns'],[ROCKETL]:['Rocket launcher','guns'],[CAR]:['Car','cars'],[JETPACK]:['Jetpack','jetpack'],[FIREWORK]:['Firework','fireworks']};
 S.mods=S.mods&&typeof S.mods==='object'?{...S.mods}:{};
-const modOn=id=>S.mods[id]!==false;
+const modOn=id=>S.mods[id]===true;// every mod starts switched off
 const modOf=id=>MOD_ITEMS[id]?MOD_ITEMS[id][1]:id===EGG0+4?'villagers':isBlock(id)&&B[id].mod||null;
 const itemOn=id=>{const m=modOf(id);return !m||modOn(m)};
 function drawModIcon(id,x){const R=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(a,b,w,h)};
@@ -1224,7 +1242,47 @@ function renderMods(){const box=$('#modList');box.textContent='';
     tg.onclick=()=>{S.mods[m.id]=!on;saveS();if(on)slots=slots.map(id=>m.items.includes(id)?PLANKS:id);drawHotbar();renderMods();tip(m.name+(on?' off':' on'))};
     const add=el('button','sbtn ghost','Add to hotbar');add.disabled=!on;
     add.onclick=()=>{m.items.forEach((id,i)=>{if(!slots.includes(id))slots[Math.max(0,8-i)]=id});drawHotbar();tip(m.name+' items are in your hotbar')};
-    acts.append(tg,add);card.append(ic,meta,acts);box.append(card)}}
+    acts.append(tg,add);card.append(ic,meta,acts);box.append(card)}
+  if(userMods.length){box.append(el('h3',null,'Your uploaded mods'));
+    for(const m of userMods){const card=el('div','mod'+(m.on?' on':'')),meta=el('div','mmeta');
+      meta.append(el('h3',null,str(m.name,32)||'Mod file'),el('p',null,m._err?'This mod hit an error: '+m._err:'Custom JS mod. It runs in your browser and stays in this list until you remove it.'));
+      const acts=el('div','acts'),tg=el('button','sbtn'+(m.on?' on':' ghost'),m.on?'On':'Off');tg.setAttribute('aria-pressed',!!m.on);
+      tg.onclick=()=>{m.on=!m.on;saveUserMods();m.on?activateMod(m):deactivateMod(m);renderMods()};
+      const rm=el('button','sbtn danger','Remove');rm.onclick=()=>{deactivateMod(m);userMods=userMods.filter(x=>x!==m);saveUserMods();renderMods()};
+      acts.append(tg,rm);card.append(meta,acts);box.append(card)}}}
+
+/* ---------- uploaded JS mods ---------- */
+// A mod file is a plain .js script that gets a Build object: onTick, onKey, player,
+// getBlock/setBlock, tip, THREE, scene… It runs in this browser and saves in the mod list.
+let userMods=[];try{userMods=JSON.parse(localStorage.getItem('build:userMods')||'[]');if(!Array.isArray(userMods))userMods=[]}catch(e){userMods=[]}
+const saveUserMods=()=>{try{localStorage.setItem('build:userMods',JSON.stringify(userMods))}catch(e){tip('Not enough space to save that mod')}};
+const activeMods=[];
+function makeModAPI(m){const h={tick:[],key:[],disable:[]};
+  const api={version:1,THREE,scene,camera,S,player:P,
+    get name(){return m.name},set name(v){m.name=str(v,32)||m.name},
+    tip,clamp,now,hash,vnoise,
+    getBlock:(x,y,z)=>inb(x,y,z)?get(x,y,z):0,
+    setBlock:(x,y,z,id,sh)=>{if(!inb(x,y,z))return;begin();setBlock(x,y,z,Math.max(0,+id|0),cur,clamp(+sh|0,0,6));end()},
+    onTick:f=>{if(typeof f==='function')h.tick.push(f)},
+    onKey:f=>{if(typeof f==='function')h.key.push(f)},
+    onDisable:f=>{if(typeof f==='function')h.disable.push(f)},
+    particles:(x,y,z,n)=>{for(let k=0;k<((+n|0)||8);k++)spawnChip(x,y,z,(Math.random()-.5)*4,Math.random()*4,(Math.random()-.5)*4,.85,.85,.85,.5,.07,2)}};
+  return {api,h}}
+function activateMod(m){deactivateMod(m);const {api,h}=makeModAPI(m);m._h=h;
+  try{new Function('Build','"use strict";'+m.code)(api);activeMods.push(m);m._err=''}catch(e){m._err=String(e.message||e);console.warn('[build] mod error:',e)}}
+function deactivateMod(m){const i=activeMods.indexOf(m);if(i<0)return;activeMods.splice(i,1);
+  if(m._h)for(const f of m._h.disable){try{f()}catch(e){}}m._h=null}
+function runModTicks(dt){for(const m of activeMods)for(const f of m._h.tick){try{f(dt)}catch(e){console.warn('[build] mod tick error:',e)}}}
+addEventListener('keydown',e=>{if(e.target&&e.target.matches&&e.target.matches('input,select,textarea'))return;
+  for(const m of activeMods)for(const f of m._h.key){try{if(f(e.code,true)===true)e.preventDefault()}catch(_){}}},true);
+addEventListener('keyup',e=>{for(const m of activeMods)for(const f of m._h.key){try{f(e.code,false)}catch(_){}}},true);
+for(const m of userMods)if(m.on)activateMod(m);
+$('#modUpload').onclick=()=>$('#modFile').click();
+$('#modFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(!/\.js$/i.test(f.name)){tip('Pick a .js mod file');return}
+  if(f.size>262144){tip('Mod files can be up to 256 KB');return}
+  const r=new FileReader();r.onload=()=>{const m={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:f.name.replace(/\.js$/i,'').slice(0,32)||'My mod',code:String(r.result||'').slice(0,262144),on:true};
+    userMods.push(m);saveUserMods();activateMod(m);renderMods();tip(m.name+(m._err?' hit an error: '+m._err:' loaded'))};r.readAsText(f)};
 
 /* ============================ uploaded skins ============================ */
 // Standard 64 × 64 player skin layout. Each part is [u, v, width, height, depth] in pixels;
@@ -1285,13 +1343,13 @@ function rebuildRemote(id){const r=remotes.get(id);if(!r)return;disposeAvatar(r.
   r.av=makeAvatar(r.name,id,decSkin(r.sk),scene,e&&e.canvas);r.av.g.visible=r.vis}
 
 /* ============================ menus ============================ */
-const OVERLAYS=['title','sp','mp','settings','help','pause','inv','contest','skin','mods'];
+const OVERLAYS=['title','sp','mp','settings','help','pause','inv','contest','skin','mods','createW','packs'];
 let locked=false,dragMode=false,lockGrace=0;const cvs=renderer.domElement;
 function show(id){for(const o of OVERLAYS)$('#'+o).classList.toggle('hide',o!==id);screen=id;
   const playing=!id;mode=playing?'play':inGame?'paused':'title';
   $('#hud').classList.toggle('hide',!inGame);$('#hotbar').classList.toggle('hide',!inGame||(id&&id!=='inv'));
   if(id&&locked)document.exitPointerLock();
-  if(id==='settings')renderSettings();if(id==='mp')renderMP();if(id==='pause')renderPause();if(id==='inv')buildPalette();if(id==='sp')renderSP();if(id==='contest')renderContest();if(id==='skin')renderSkin();if(id==='mods')renderMods();
+  if(id==='settings')renderSettings();if(id==='mp')renderMP();if(id==='pause')renderPause();if(id==='inv')buildPalette();if(id==='sp')renderSP();if(id==='contest')renderContest();if(id==='skin')renderSkin();if(id==='mods')renderMods();if(id==='packs')renderPacks();
   const f=id&&$('#'+id+' button:not(:disabled)');if(f&&id!=='inv')f.focus({preventScroll:true})}
 function back(){show(inGame?'pause':'title')}
 function lockFail(){if(mode==='play'&&!dragMode){dragMode=true;tip('Drag the mouse to look around')}}
@@ -1303,17 +1361,44 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 document.addEventListener('pointerlockerror',lockFail);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;initAudio();sfx.click();const g=b.dataset.go;g==='back'?back():show(g)});
 
-function startGame(kind){leaveRoom(true);leaveVisit();clearEntities();
-  if(kind==='continue'){if(!loadSP()){generate();kind='island'}}
-  if(kind==='island'){generate();blasted=0;spawnAt(C+.5,C+6.5);naturalMobs(10);spawnVillagers()}else if(kind==='flat'){flatWorld();blasted=0;spawnAt(C+.5,C+6.5);naturalMobs(6)}
+function startGame(kind,opts){opts=opts||{};leaveRoom(true);leaveVisit();clearEntities();
+  if(kind==='continue'&&loadSP(opts.id)){}
+  else{kind=kind==='flat'?'flat':'island';curWorld={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:str(opts.name,24)||'New world'};
+    if(kind==='island'){generate();blasted=0;spawnAt(C+.5,C+6.5);naturalMobs(10);spawnVillagers()}else{flatWorld();blasted=0;spawnAt(C+.5,C+6.5);naturalMobs(6)}}
   dirtyAll();undo=[];lastBoomAct=null;inGame=true;resume();try{localStorage.setItem('build:hasWorld','1')}catch(e){}saveSP()}
 function spawnAt(x,z){let y=H-1;while(y>0&&!get(Math.floor(x),y-1,Math.floor(z)))y--;Object.assign(P,{x,y,z,vx:0,vy:0,vz:0,yaw:0,pitch:-.12,fly:false})}
 function quitToTitle(){saveSP();leaveRoom(true);leaveVisit();inGame=false;clearEntities();generate();dirtyAll();undo=[];show('title')}
-function renderSP(){let has=false;try{has=!!localStorage.getItem(SAVEKEY)}catch(e){}$('#spContinue').disabled=!has;
-  $('#spNote').textContent=has?'Starting a new world replaces the world saved in this browser.':'Your world saves in this browser as you play.'}
+function renderSP(){importLegacySave();$('#spContinue').disabled=!listWorlds().some(w=>w.size===W);
+  $('#spNote').textContent=$('#spContinue').disabled?'Create a world below. Every world saves to this browser’s cache automatically as you play.':'Every world saves to this browser’s cache automatically as you play. Your worlds are listed below.';
+  renderWorlds()}
 $('#spContinue').onclick=()=>startGame('continue');
-for(const [b,k] of [['#spIsland','island'],['#spFlat','flat']])$(b).onclick=e=>{const btn=e.currentTarget;let has=false;try{has=!!localStorage.getItem(SAVEKEY)}catch(_){}
-  if(has&&!btn.dataset.sure){btn.dataset.sure=1;btn.dataset.txt=btn.textContent;btn.textContent='Replace saved world?';setTimeout(()=>{btn.textContent=btn.dataset.txt;delete btn.dataset.sure},3000);return}startGame(k)};
+for(const [b,k] of [['#spIsland','island'],['#spFlat','flat']])$(b).onclick=()=>openCreate(k);
+
+/* ---------- create world: pick the level data before the world opens ---------- */
+function openCreate(type){$('#cwType').value=type;$('#cwSize').value=W;$('#cwName').value='';show('createW');setTimeout(()=>$('#cwName').focus(),0)}
+$('#cwCreate').onclick=()=>{const name=$('#cwName').value.trim().slice(0,24)||'New world',type=$('#cwType').value==='flat'?'flat':'island',size=+$('#cwSize').value;
+  if(size!==W){S.worldSize=size;saveS();try{localStorage.setItem('build:pendCreate',JSON.stringify({type,name}))}catch(e){}
+    tip('Loading a '+size+' × '+size+' world…');setTimeout(()=>{location.href=location.pathname+(LOCALNET?'?net=local':'')},400);return}
+  startGame(type,{name})};
+
+/* ---------- saved worlds: play, export to a file, or delete ---------- */
+function renderWorlds(){const box=$('#worldList');box.textContent='';const l=listWorlds().sort((a,b)=>(b.at||0)-(a.at||0));
+  if(!l.length){box.append(el('p','note','No saved worlds yet. New worlds save in this browser automatically.'));return}
+  for(const w of l){const r=el('div','room'),m=el('div','meta');
+    m.append(el('b',null,str(w.name,24)||'World'),el('span','note',`${w.size} × ${w.size}${w.size!==W?' · switch World size in Settings to play':''} · saved ${new Date(w.at||0).toLocaleString()}`));
+    const acts=el('div','acts'),play=el('button','sbtn','Play');play.disabled=w.size!==W;play.onclick=()=>startGame('continue',{id:w.id});
+    const ex=el('button','sbtn ghost','Export');ex.onclick=()=>{const d=loadWorldFile(w.id);if(!d)return;const a=document.createElement('a');
+      a.download=(str(w.name,24)||'world').replace(/[^\w-]+/g,'_')+'.buildworld.json';a.href='data:application/json,'+encodeURIComponent(JSON.stringify(d));a.click();tip('World file saved')};
+    const del=el('button','sbtn danger','Delete');del.onclick=()=>{if(del.dataset.sure){try{localStorage.removeItem('build:world:'+w.id)}catch(e){}
+        saveWorldList(listWorlds().filter(x=>x.id!==w.id));if(curWorld&&curWorld.id===w.id)curWorld=null;renderWorlds()}
+      else{del.dataset.sure=1;del.textContent='Sure?';setTimeout(()=>{del.textContent='Delete';delete del.dataset.sure},2500)}};
+    acts.append(play,ex,del);r.append(m,acts);box.append(r)}}
+$('#wImport').onclick=()=>$('#wFile').click();
+$('#wFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();
+  r.onload=()=>{let d=null;try{d=JSON.parse(String(r.result||''))}catch(_){}
+    if(!d||d.v!==3||!SIZES.includes(d.size)||typeof d.w!=='string'||!d.w){tip('That is not a Build world file');return}
+    const id='w'+Date.now().toString(36);try{localStorage.setItem('build:world:'+id,JSON.stringify(d))}catch(_){tip('Not enough space to import this world');return}
+    const l=listWorlds();l.unshift({id,name:str(d.name,24)||'Imported world',size:d.size,at:Date.now()});saveWorldList(l);renderWorlds();tip('World imported')};r.readAsText(f)};
 $('#resume').onclick=resume;$('#invClose').onclick=resume;
 $('#quit').onclick=quitToTitle;
 function renderPause(){$('#quit').textContent=room?'Leave room':visiting?'Leave and quit to title':'Save and quit to title';
@@ -1330,8 +1415,9 @@ const SET=[['Explosions'],
   ['rubble','toggle','Rubble lands as blocks','Some blasted blocks land and stay. Undo removes them too.'],
   ['shake','toggle','Screen shake'],
   ['Physics'],['physics','toggle','Buildings collapse','Blocks with nothing holding them up fall down in one piece and crash.'],['water','toggle','Water flows','Water pours down and spreads into holes next to it.'],
-  ['Controls'],['sens','range','Mouse sensitivity',[.2,3,.05]],['invert','toggle','Invert mouse Y'],
+  ['Controls'],['sens','range','Mouse sensitivity',[.2,3,.05]],['invert','toggle','Invert mouse Y'],['autojump','toggle','Auto-jump','Walk into a block and you hop up automatically.'],
   ['Video'],['rt','select','Ray tracing',[[0,'Off'],[1,'On: shadows, occlusion and glow'],[2,'On, high quality (needs a strong GPU)']]],['fov','range','Field of view',[55,110,1]],['bob','toggle','View bobbing'],['hand','toggle','Show hand'],
+  ['resScale','range','Resolution scale',[.5,2,.25]],['fog','select','Render distance',[[0,'Short'],[1,'Normal'],[2,'Far'],[3,'Maximum']]],['bright','range','Brightness',[.5,1.5,.05]],['clouds','toggle','Clouds'],
   ['World'],['worldSize','select','World size',[[128,'Normal (128 × 128)'],[256,'Big (256 × 256)'],[384,'Huge (384 × 384, needs a strong computer)']]],['mobs','toggle','Animals roam new worlds','Boars, ducks, fluffs and mosslings. Spawn eggs in the palette always work.'],['voices','toggle','Villager voices','Villagers talk out loud with your browser’s text to speech.'],['daycycle','toggle','Day and night cycle'],['time','range','Time of day',[0,1,.01]],
   ['Sound'],['volume','range','Volume',[0,1,.01]],
   ['Player'],['name','text','Nickname','Shown above your head in multiplayer when you are not signed in with PIXLECT.']];
@@ -1341,14 +1427,42 @@ function renderSettings(){const box=$('#setList');box.textContent='';
     if(type==='toggle'){input=el('input');input.type='checkbox';input.checked=!!S[k];input.onchange=()=>{S[k]=input.checked;applyS(k)}}
     else if(type==='select'){input=el('select');for(const [v,t] of extra){const o=el('option',null,t);o.value=v;if(S[k]===v)o.selected=true;input.append(o)}input.onchange=()=>{S[k]=+input.value;applyS(k)}}
     else if(type==='range'){input=el('input');input.type='range';[input.min,input.max,input.step]=extra;const v=el('span','sv');
-      const val=()=>k==='time'?clockText(S[k]):k==='volume'?Math.round(S[k]*100)+'%':k==='sens'?S[k].toFixed(2)+'×':S[k]+'°';
+      const val=()=>k==='time'?clockText(S[k]):k==='volume'?Math.round(S[k]*100)+'%':k==='sens'?S[k].toFixed(2)+'×':k==='resScale'||k==='bright'?Math.round(S[k]*100)+'%':S[k]+'°';
       if(k==='time')S.time=tod;input.value=S[k];v.textContent=val();input.oninput=()=>{S[k]=+input.value;v.textContent=val();applyS(k)};row.append(input,v);input=null}
     else{input=el('input');input.type='text';input.maxLength=24;input.value=S[k];input.onchange=()=>{S[k]=input.value.trim().slice(0,24)||DEF.name||S[k];applyS(k)}}
     if(input)row.append(input);if(typeof extra==='string')row.append(el('small','sd',extra));box.append(row)}}
 const clockText=t=>{const m=Math.round(((t*24+6)%24)*60);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 function applyS(k){if(k==='rt'&&S.rt&&!RT.ok){S.rt=0;saveS();tip(RT_OFF());renderSettings();return}if(k==='worldSize'){saveS();saveSP();tip('Loading a '+S.worldSize+' × '+S.worldSize+' world…');setTimeout(()=>{location.href=location.pathname+(LOCALNET?'?net=local':'')},400);return}if(k==='volume'&&master)master.gain.value=S.volume;if(k==='time')tod=S.time;if(k==='pixelAmount'&&pnext>=pixBudget())pnext=0;
+  if(k==='resScale')renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*S.resScale);
+  if(k==='fog'){const f=[[36,85],[50,125],[95,260],[150,560]][S.fog]||[50,125];scene.fog.near=f[0];scene.fog.far=f[1]}
+  if(k==='clouds')for(const c of clouds)c.visible=S.clouds;
+  if(k==='bright')renderer.domElement.style.filter=Math.abs(S.bright-1)<.01?'':`brightness(${S.bright})`;
+  if(k==='pack')applyPack();
   if(k==='name'&&selfAv){disposeAvatar(selfAv);selfAv=null}saveS()}
 $('#setReset').onclick=()=>{const n=S.name;Object.assign(S,DEF,{name:n});saveS();applyS('volume');tod=S.time;renderSettings();tip('Settings reset')};
+
+/* ============================ resource packs ============================ */
+// A pack recolours every block texture (a per-pixel filter over the atlas).
+const PACKS=[['default','Default',null],
+  ['pastel','Pastel',c=>{const l=(c[0]+c[1]+c[2])/3;return [c[0]*.55+l*.45+24,c[1]*.55+l*.45+24,c[2]*.55+l*.45+24]}],
+  ['noir','Noir',c=>{const l=(c[0]+c[1]+c[2])/3;return [l,l,l]}],
+  ['golden','Golden hour',c=>[Math.min(255,c[0]*1.18+10),c[1],c[2]*.72]],
+  ['invert','Negative',c=>[255-c[0],255-c[1],255-c[2]]]];
+let atlasSnap=null,baseAvg=null;
+function applyPack(){if(!atlasSnap){atlasSnap=document.createElement('canvas');atlasSnap.width=AW;atlasSnap.height=AH;
+    atlasSnap.getContext('2d').drawImage(atlas,0,0);baseAvg=tileAvg.map(a=>a.slice())}
+  const p=PACKS.find(x=>x[0]===S.pack)||PACKS[0],f=p[2],g=atlas.getContext('2d');
+  g.clearRect(0,0,AW,AH);
+  if(!f)g.drawImage(atlasSnap,0,0);
+  else{const img=atlasSnap.getContext('2d').getImageData(0,0,AW,AH),d=img.data;
+    for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const c=f([d[i],d[i+1],d[i+2]]);d[i]=cl(c[0]);d[i+1]=cl(c[1]);d[i+2]=cl(c[2])}
+    g.putImageData(img,0,0)}
+  tex.needsUpdate=true;
+  for(let i=0;i<tileAvg.length;i++){const a=baseAvg[i];tileAvg[i]=f?f([a[0]*255,a[1]*255,a[2]*255]).map(v=>cl(v)/255):[a[0],a[1],a[2]]}
+  for(const k in iconCache)delete iconCache[k];drawHotbar()}
+function renderPacks(){const box=$('#packList');box.textContent='';
+  for(const [id,name] of PACKS){const b=el('button','sbtn'+(S.pack===id?' on':' ghost'),name);
+    b.onclick=()=>{S.pack=id;saveS();applyPack();renderPacks();tip(name+' resource pack on')};box.append(b)}}
 
 /* ============================ skin editor ============================ */
 let skR=null,skScene,skCam,skAv=null,skYaw=.5,skPaint=0,skDrag=null;
@@ -1381,12 +1495,12 @@ $('#skReset').onclick=()=>{SK={...SKIN_DEF};skinChanged();renderSkin()};
 applySkinToHand();
 
 /* ============================ input ============================ */
-const keys={};let lastSpace=0;
+const keys={};let lastSpace=0,photoMode=false;
 addEventListener('keydown',e=>{
   if(e.target.matches&&e.target.matches('input,select,textarea')){
     if(e.target.id==='chatIn'){if(e.code==='Enter'){sendChat(e.target.value);e.target.value='';closeChat()}else if(e.code==='Escape')closeChat();return}
     if(e.code==='Escape'){e.target.blur();back()}return}
-  if(e.code==='Space'||e.code.startsWith('Arrow')||e.code==='Tab'||e.code==='F5')e.preventDefault();keys[e.code]=true;if(e.repeat)return;
+  if(e.code==='Space'||e.code.startsWith('Arrow')||e.code==='Tab'||e.code==='F5'||e.code==='F1')e.preventDefault();keys[e.code]=true;if(e.repeat)return;
   if(e.code==='Tab'){$('#plist').classList.toggle('hide',!(room&&mode==='play'));renderPlayerList($('#plistBody'));return}
   if(e.code.startsWith('Digit')&&(mode==='play'||screen==='inv')){const n=+e.code.slice(5);if(n>=1)select(n-1);return}
   if(screen==='inv'){if(e.code==='KeyE'||e.code==='Escape')resume();return}
@@ -1410,6 +1524,7 @@ addEventListener('keydown',e=>{
     case 'KeyX':S.pixels=!S.pixels;saveS();tip(S.pixels?'Pixel explosions on':'Pixel explosions off: blocks fly whole');break;
     case 'KeyR':S.rubble=!S.rubble;saveS();tip(S.rubble?'Rubble lands as blocks':'Rubble crumbles away');break;
     case 'F5':case 'KeyO':view=(view+1)%3;tip(['First person','Third person','Front view'][view]);break;
+    case 'F1':photoMode=!photoMode;document.body.classList.toggle('photo',photoMode);tip(photoMode?'Photo mode: press F1 to bring the interface back':'Photo mode off');break;
     case 'F2':screenshot();break;
     case 'KeyY':if(!RT.ok){tip(RT_OFF());break}S.rt=S.rt?0:1;saveS();tip(S.rt?'Ray tracing on':'Ray tracing off');break;
     case 'BracketLeft':brush=Math.max(0,brush-1);tip(`Brush ${brush*2+1}×${brush*2+1}`);break;
@@ -1532,7 +1647,7 @@ function netErr(e,what){const c=e&&e.code;
     c==='resource-exhausted'?'The server has hit its usage limit. Try again later.':`Could not ${what} just now. Try again.`}
 const mpNote=s=>{$('#mpNote').textContent=s};
 let roomsUnsub=null,roomRows=[];
-async function renderMP(){const u=pxUser(),nm=$('#mpName');nm.value=myName();nm.disabled=!!u;
+async function renderMP(){renderServers();const u=pxUser(),nm=$('#mpName');nm.value=myName();nm.disabled=!!u;
   $('#mpNameNote').textContent=u?'Signed in with PIXLECT: other players see your username.':'Other players see this name. Sign in with PIXLECT from the contest page to use your username.';
   if(!$('#rName').value)$('#rName').placeholder=myName()+'’s room';
   const q=cleanCode(new URLSearchParams(location.search).get('room'));if(q&&!$('#jCode').value)$('#jCode').value=q;
@@ -1546,6 +1661,20 @@ function drawRooms(){const box=$('#roomList');box.textContent='';const t=Date.no
   for(const [code,d] of list){const r=el('div','room');const m=el('div','meta');
     m.append(el('b',null,str(d.name,40)||'Room'),el('span','note',`${d.world==='flat'?'Flat':'Island'} world · host ${str(d.hostName,24)||'someone'} · code ${cleanCode(code)}`));
     const b=el('button','sbtn','Join');b.onclick=()=>joinRoom(code);r.append(m,b);box.append(r)}}
+
+/* ---------- servers: always-on worlds anyone can join, no code needed ---------- */
+const SERVERS=[{code:'PARK',name:'Build Park',desc:'Official creative free-for-all. Everyone builds in one big island world.'},
+  {code:'TOWER',name:'Tower Blast',desc:'Stack it high, then blast it to pixels with friends.'},
+  {code:'ARENA',name:'Build Arena',desc:'Limited (PvP): friendly build-offs and TNT fights.'}];
+async function joinServer(s){mpNote('Joining '+s.name+'…');const n=await getNet();if(!n){mpNote(MP_OFF);return}
+  let d=null;try{d=await n.getRoom(s.code)}catch(e){mpNote(netErr(e,'join '+s.name));return}
+  if(!d){try{await n.createRoom(s.code,{name:s.name,host:n.uid,hostName:s.name,pub:true,world:'island',epoch:1,lock:false,size:W})}catch(e){}
+    try{d=await n.getRoom(s.code)}catch(e){d=null}
+    if(!d){mpNote('Could not reach '+s.name+' right now. Try again.');return}}
+  joinRoom(s.code)}
+function renderServers(){const box=$('#serverList');if(!box)return;box.textContent='';
+  for(const s of SERVERS){const r=el('div','room'),m=el('div','meta');m.append(el('b',null,s.name),el('span','note',s.desc));
+    const b=el('button','sbtn','Join');b.onclick=()=>joinServer(s);r.append(m,b);box.append(r)}}
 $('#mpName').onchange=e=>{const v=e.target.value.trim().slice(0,24);if(v){S.name=v;saveS();if(selfAv){disposeAvatar(selfAv);selfAv=null}}};
 $('#jBtn').onclick=()=>joinRoom($('#jCode').value);
 $('#jCode').addEventListener('keydown',e=>{if(e.code==='Enter'){e.stopPropagation();joinRoom($('#jCode').value)}});
@@ -1838,7 +1967,8 @@ function updatePlayer(dt){const ctl=mode==='play';if(driving){bobAmp=0;return}
   let n=0;while(collides(P.x,P.y,P.z)&&n++<64)P.y+=1;
   const fallV=P.vy,wasGround=P.ground,canStep=P.ground&&!P.fly;
   const steps=Math.ceil(Math.max(Math.abs(P.vx),Math.abs(P.vy),Math.abs(P.vz))*dt/.3)||1,h=dt/steps;P.ground=false;
-  const stepUp=()=>{if(canStep&&!collides(P.x,P.y+.5,P.z)){P.y+=.5;stepY-=.5;return true}return false};
+  const stepUp=()=>{if(canStep&&!collides(P.x,P.y+.5,P.z)){P.y+=.5;stepY-=.5;return true}
+    if(S.autojump&&canStep&&!collides(P.x,P.y+1.05,P.z)&&!collides(P.x,P.y+1.75,P.z)){P.vy=8.6}return false};
   for(let s=0;s<steps;s++){
     P.x+=P.vx*h;if(collides(P.x,P.y,P.z)&&!stepUp()){P.x-=P.vx*h;P.vx=0}
     P.y+=P.vy*h;if(collides(P.x,P.y,P.z)){P.y-=P.vy*h;if(P.vy<0){P.ground=true;if(P.fly&&ctl&&keys.ShiftLeft)P.fly=false}P.vy=0}
@@ -1872,7 +2002,7 @@ function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000,dt=Math.m
   const sim=mode!=='paused'||!!room;
   if(inGame&&(mode==='play'||mode==='chat'||(mode==='paused'&&room)))updatePlayer(dt);
   if(mode==='title')demo(dt);
-  if(sim){updateFalls();updateSupport();updateFalling(dt);updateWater(dt);updateLit(dt);updateFlyers(dt);updateChips(dt);updatePix(dt);updateSmoke(dt);updateFire(dt);updateMobs(dt,t/1000);updateMods(dt)}
+  if(sim){updateFalls();updateSupport();updateFalling(dt);updateWater(dt);updateLit(dt);updateFlyers(dt);updateChips(dt);updatePix(dt);updateSmoke(dt);updateFire(dt);updateMobs(dt,t/1000);updateMods(dt);runModTicks(dt)}
   updateRemotes(dt);updatePuppets(dt,t/1000);updateCarPuppets(dt);updateHand(dt,t/1000);if(screen==='skin')drawSkinPreview(dt);
   for(const ch of chunks)if(ch.dirty)buildChunk(ch);
   for(const c of clouds){c.position.x+=dt*1.2;if(c.position.x>W+50)c.position.x=-50}
@@ -1913,11 +2043,15 @@ addEventListener('pagehide',()=>{saveSP();if(room)room.net.removePlayer(room.cod
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSP()});
 setInterval(()=>{if(room&&inGame){flushNet();sendState(now())}},1000);// keeps you visible while the tab is in the background
 generate();dirtyAll();drawHotbar();naturalMobs(12);spawnVillagers();
+['resScale','fog','clouds','bright'].forEach(applyS);applyPack();
+let pendCreate=null;try{pendCreate=JSON.parse(localStorage.getItem('build:pendCreate')||'null')}catch(e){}
+if(pendCreate){localStorage.removeItem('build:pendCreate');setTimeout(()=>startGame(pendCreate.type==='flat'?'flat':'island',{name:pendCreate.name}),100)}
 if(QS.get('room')&&QS.get('size'))setTimeout(()=>joinRoom(QS.get('room')),600);
 show(new URLSearchParams(location.search).get('room')?'mp':'title');
 requestAnimationFrame(frame);
 window.__build={P,S,world,shapes,get:get,explode,lit,remotes,get room(){return room},get mode(){return mode},get phigh(){return phigh},startGame,joinRoom,show,setBlock,idx,TNT,NUKE,MEGA,DRILL,SAND,GRAVEL,OBSIDIAN,mobs,spawnMob,flyers,get SK(){return SK},puppets,get target(){return target},
   BHOLE,BLASTER,ROCKETL,CAR,JETPACK,FIREWORK,cars,carPuppets,rockets,holes,fireworks,spawnCar,enterCar,exitCar,get driving(){return driving},get slots(){return slots},
-  select,fireBlaster,keys,get SKI(){return SKI},skinImgs,act,spawnLit};
+  select,fireBlaster,keys,get SKI(){return SKI},skinImgs,act,spawnLit,
+  mods:{list:userMods,activate:activateMod,deactivate:deactivateMod,save:saveUserMods,active:activeMods}};
 }
 
