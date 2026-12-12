@@ -11,13 +11,13 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const now=()=>performance.now()/1000;
 // show script errors on screen, so a problem can be reported without opening the developer tools
-addEventListener('error',e=>{if(!e.message||/Script error/.test(e.message))return;let b=document.getElementById('errBox');
+addEventListener('error',e=>{if(!e.message||/Script error|WebGL/.test(e.message))return;let b=document.getElementById('errBox');
   if(!b){b=document.createElement('div');b.id='errBox';b.style.cssText='position:fixed;left:12px;bottom:12px;max-width:70vw;z-index:99;background:#7a1c1c;color:#fff;font:13px/1.4 monospace;padding:8px 12px;border-radius:8px;white-space:pre-wrap';document.body.append(b)}
   b.textContent='Build hit an error: '+e.message+(e.lineno?' (game.js line '+e.lineno+')':'')});
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 
 /* ============================ settings ============================ */
-const DEF={pixels:true,pixelSize:32,pixelAmount:1,rubble:true,mobs:true,shake:true,bob:true,hand:true,fov:75,sens:1,invert:false,
+const DEF={physics:true,water:true,pixels:true,pixelSize:32,pixelAmount:1,rubble:true,mobs:true,shake:true,bob:true,hand:true,fov:75,sens:1,invert:false,
   volume:.8,daycycle:true,time:.3,name:'',mods:{},worldSize:128,rt:0,voices:true};
 const S={...DEF};
 try{const s=JSON.parse(localStorage.getItem('build:settings')||'{}');for(const k in DEF)if(typeof s[k]===typeof DEF[k])S[k]=s[k]}catch(e){}
@@ -571,7 +571,8 @@ function begin(){cur=new Map();undo.push(cur);if(undo.length>80)undo.shift()}
 function end(){if(cur&&cur.size===0){const i=undo.lastIndexOf(cur);if(i>=0)undo.splice(i,1)}cur=null}
 function setBlock(x,y,z,id,act=cur,sh=0){if(!inb(x,y,z))return;const i=idx(x,y,z),old=vOf(i),nv=id?(id|(sh<<8)):0;if(old===nv)return;
   if(act&&!act.has(i))act.set(i,old);world[i]=id;shapes[i]=id?sh:0;markDirty(x,z);if(room)outSets.set(i,nv);
-  if(!id)fallQ.push([x,y+1,z,act]);else if(B[id].falls)fallQ.push([x,y,z,act])}
+  if(!id){fallQ.push([x,y+1,z,act]);if(!moving){queueSupport(i,act);if(S.water)wakeWater(x,y,z,act)}}
+  else{if(B[id].falls)fallQ.push([x,y,z,act]);if(id===WATER&&S.water)flowQ.push([i,act])}}
 // sand and gravel drop when the block under them goes
 const fallQ=[];
 function updateFalls(){let n=0;while(fallQ.length&&n++<300){const [x,y,z,act]=fallQ.shift(),id=get(x,y,z);
@@ -587,6 +588,60 @@ function doUndo(){if(!undo.length){tip('Nothing to undo');return}
 const snap90=a=>Math.round(a/(Math.PI/2))*(Math.PI/2);
 function canEdit(){if(room&&room.d&&room.d.lock&&!room.host){tip('The host has locked building in this room');return false}return true}
 
+/* ============================ physics: collapsing buildings and flowing water ============================ */
+// when a block goes, every piece next to it is flood-checked: a piece with no path to the ground falls as one
+const NB6=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],SUPLIM=4000;
+const supQ=[],supSet=new Set(),falling=[],inFall=new Set();let moving=false;
+const solidAt=i=>{const id=world[i];return id&&!PASS[id]&&!inFall.has(i)};
+function queueSupport(i,act){if(!S.physics||moving||supSet.has(i))return;supSet.add(i);supQ.push([i,act])}
+function updateSupport(){if(!supQ.length)return;let budget=50000;const known=new Set(),WD=W*D;
+  while(supQ.length&&budget>0){const [s,act]=supQ.shift();supSet.delete(s);const sx=s%W,sz=(s/W|0)%D,sy=(s/WD)|0;
+    for(const [dx,dy,dz] of NB6){const x=sx+dx,y=sy+dy,z=sz+dz;if(!inb(x,y,z))continue;const i=idx(x,y,z);if(!solidAt(i)||known.has(i))continue;
+      const seen=new Set([i]),list=[i];let ok=false;
+      for(let k=0;k<list.length;k++){const j=list[k];if(j<WD||B[world[j]].hard||known.has(j)||list.length>SUPLIM){ok=true;break}
+        const jx=j%W,jz=(j/W|0)%D,jy=(j/WD)|0;
+        for(const [ex,ey,ez] of NB6){const x2=jx+ex,y2=jy+ey,z2=jz+ez;if(!inb(x2,y2,z2))continue;const n=idx(x2,y2,z2);if(seen.has(n)||!solidAt(n))continue;seen.add(n);list.push(n)}}
+      budget-=list.length;if(ok)for(const j of list)known.add(j);else startFall(list,act)}}}
+function startFall(list,act){list.sort((a,b)=>a-b);for(const j of list)inFall.add(j);
+  falling.push({cells:list,set:new Set(list),v:0,acc:0,fell:0,act:act&&undo.includes(act)?act:null,wait:0});
+  sfx.thud(Math.min(.5,list.length/400))}
+// 0 landed, 1 moved, 2 resting on the player or an animal for now
+function stepDown(c){const WD=W*D;
+  for(const j of c.cells){if(j<WD)return 0;const b=j-WD;if(c.set.has(b))continue;const id=world[b];if(id&&!PASS[id])return 0}
+  for(const j of c.cells){const b=j-WD;if(c.set.has(b))continue;if(hitsPlayer(b%W,(b/WD)|0,(b/W|0)%D,shapes[j]))return 2}
+  moving=true;const vals=c.cells.map(j=>[world[j],shapes[j]]);
+  for(const j of c.cells){inFall.delete(j);setBlock(j%W,(j/WD)|0,(j/W|0)%D,0,c.act)}
+  c.cells=c.cells.map(j=>j-WD);c.set=new Set(c.cells);
+  c.cells.forEach((j,k)=>{inFall.add(j);setBlock(j%W,(j/WD)|0,(j/W|0)%D,vals[k][0],c.act,vals[k][1])});moving=false;c.fell++;
+  // animals underneath get squashed
+  for(let k=mobs.length-1;k>=0;k--){const m=mobs[k];if(c.set.has(idx(Math.floor(m.x),Math.floor(m.y+.4),Math.floor(m.z))))popMob(m,[m.x,m.y+2,m.z],4)}
+  return 1}
+function landFall(c){for(const j of c.cells)inFall.delete(j);const WD=W*D,n=c.cells.length;if(c.fell<2)return;
+  const bottom=c.cells.filter(j=>j>=WD&&!c.set.has(j-WD));const hard=Math.min(1,c.fell/12);
+  sfx.thud(Math.min(1,.25+n/300*hard));
+  for(let k=0;k<Math.min(24,bottom.length);k++){const j=bottom[(Math.random()*bottom.length)|0];spawnSmoke(j%W+.5,((j/WD)|0)+.2,(j/W|0)%D+.5,1+hard,1.4,.5,.8)}
+  // a hard landing breaks the glass and leaves at the bottom
+  if(c.fell>=5){moving=true;for(const j of bottom){const id=world[j];if(!B[id]||!(B[id].glass||B[id].soft))continue;const x=j%W,y=(j/WD)|0,z=(j/W|0)%D,sh=shapes[j];
+    setBlock(x,y,z,0,c.act);if(S.pixels)shatter(x,y,z,id,sh,[x+.5,y-1,z+.5],2,40);else chipsOf(x+.5,y+.5,z+.5,id,4,3,1)}moving=false}
+  const d=Math.hypot(P.x-c.cells[0]%W,P.z-(c.cells[0]/W|0)%D);if(S.shake&&mode!=='title'&&d<30)shake=Math.min(1.2,shake+n/600*hard*(1-d/30))}
+function updateFalling(dt){for(let k=falling.length-1;k>=0;k--){const c=falling[k];
+  c.v=Math.min(c.v+25*dt,30);c.acc+=c.v*dt;let steps=0;
+  while(c.acc>=1&&steps<3){c.acc-=1;steps++;const r=stepDown(c);
+    if(r===0){landFall(c);falling.splice(k,1);break}
+    if(r===2){c.v=0;c.acc=0;if((c.wait+=dt)>20){landFall(c);falling.splice(k,1)}break}}
+}}
+// water: flows down, then spreads up to 4 blocks sideways (sources like the sea never run out)
+const flowQ=[],wlev=new Map();let flowT=0;
+function wakeWater(x,y,z,act){for(const [dx,dy,dz] of NB6){if(dy<0)continue;const X=x+dx,Y=y+dy,Z=z+dz;if(inb(X,Y,Z)&&world[idx(X,Y,Z)]===WATER)flowQ.push([idx(X,Y,Z),act])}}
+function updateWater(dt){if(!flowQ.length||(flowT-=dt)>0)return;flowT=.18;const WD=W*D,batch=flowQ.splice(0,500);const free=i=>!world[i];
+  for(const [i,act] of batch){if(world[i]!==WATER)continue;const lv=wlev.get(i)||0,x=i%W,y=(i/WD)|0,z=(i/W|0)%D;
+    if(y>0&&free(i-WD)){wlev.set(i-WD,1);setBlock(x,y-1,z,WATER,act);continue}
+    if(y>0&&world[i-WD]===WATER&&wlev.has(i-WD))continue;
+    if(lv>=4)continue;
+    for(const [dx,,dz] of [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]){const X=x+dx,Z=z+dz;if(!inb(X,y,Z))continue;const n=idx(X,y,Z);if(!free(n))continue;
+      wlev.set(n,lv+1);setBlock(X,y,Z,WATER,act)}}
+  if(batch.length)sfx.thud(.02)}
+function clearPhysics(){supQ.length=0;supSet.clear();falling.length=0;inFall.clear();flowQ.length=0;wlev.clear()}
 /* ============================ lit TNT ============================ */
 const lit=[];const MAXLIT=400;const flashGeo=new THREE.BoxGeometry(1.01,1.01,1.01);
 const fx2=v=>Math.round(v*100)/100;
@@ -689,7 +744,7 @@ function explode(x,y,z,id){const T0=B[id].tnt,r=T0.r,ri=Math.ceil(r+1),fx=Math.f
   for(let i=0;i<phigh;i++){if(pl[i]<=0)continue;const j=i*3,ex=pp[j]-x,ey=pp[j+1]-y,ez=pp[j+2]-z,d=Math.hypot(ex,ey,ez);if(d<.01||d>r*2)continue;
     const k=(1-d/(r*2))*r*3;pv[j]+=ex/d*k;pv[j+1]+=ey/d*k+k*.5;pv[j+2]+=ez/d*k;prest[i]=0}
   blastFx(x,y,z,id);cur=null}
-function clearEntities(){clearMobs();clearMods();fallQ.length=0;while(lit.length)removeLit(lit.length-1);while(flyers.length)removeFlyer(flyers.length-1);clearChips();clearPix();
+function clearEntities(){clearMobs();clearMods();clearPhysics();fallQ.length=0;while(lit.length)removeLit(lit.length-1);while(flyers.length)removeFlyer(flyers.length-1);clearChips();clearPix();
   for(const p of smokes){p.on=false;p.s.visible=false}for(const f of fires){f.on=false;f.m.visible=false}}
 
 /* ============================ skins ============================ */
@@ -1274,6 +1329,7 @@ const SET=[['Explosions'],
   ['pixelAmount','select','Most pixels at once',[[0,'15,000 (fast)'],[1,'40,000'],[2,'80,000'],[3,'150,000 (needs a strong GPU)']]],
   ['rubble','toggle','Rubble lands as blocks','Some blasted blocks land and stay. Undo removes them too.'],
   ['shake','toggle','Screen shake'],
+  ['Physics'],['physics','toggle','Buildings collapse','Blocks with nothing holding them up fall down in one piece and crash.'],['water','toggle','Water flows','Water pours down and spreads into holes next to it.'],
   ['Controls'],['sens','range','Mouse sensitivity',[.2,3,.05]],['invert','toggle','Invert mouse Y'],
   ['Video'],['rt','select','Ray tracing',[[0,'Off'],[1,'On: shadows, occlusion and glow'],[2,'On, high quality (needs a strong GPU)']]],['fov','range','Field of view',[55,110,1]],['bob','toggle','View bobbing'],['hand','toggle','Show hand'],
   ['World'],['worldSize','select','World size',[[128,'Normal (128 × 128)'],[256,'Big (256 × 256)'],[384,'Huge (384 × 384, needs a strong computer)']]],['mobs','toggle','Animals roam new worlds','Boars, ducks, fluffs and mosslings. Spawn eggs in the palette always work.'],['voices','toggle','Villager voices','Villagers talk out loud with your browser’s text to speech.'],['daycycle','toggle','Day and night cycle'],['time','range','Time of day',[0,1,.01]],
@@ -1816,7 +1872,7 @@ function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000,dt=Math.m
   const sim=mode!=='paused'||!!room;
   if(inGame&&(mode==='play'||mode==='chat'||(mode==='paused'&&room)))updatePlayer(dt);
   if(mode==='title')demo(dt);
-  if(sim){updateFalls();updateLit(dt);updateFlyers(dt);updateChips(dt);updatePix(dt);updateSmoke(dt);updateFire(dt);updateMobs(dt,t/1000);updateMods(dt)}
+  if(sim){updateFalls();updateSupport();updateFalling(dt);updateWater(dt);updateLit(dt);updateFlyers(dt);updateChips(dt);updatePix(dt);updateSmoke(dt);updateFire(dt);updateMobs(dt,t/1000);updateMods(dt)}
   updateRemotes(dt);updatePuppets(dt,t/1000);updateCarPuppets(dt);updateHand(dt,t/1000);if(screen==='skin')drawSkinPreview(dt);
   for(const ch of chunks)if(ch.dirty)buildChunk(ch);
   for(const c of clouds){c.position.x+=dt*1.2;if(c.position.x>W+50)c.position.x=-50}
