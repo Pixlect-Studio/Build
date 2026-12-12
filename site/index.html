@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build</title>
+<meta name="description" content="Build: a creative voxel sandbox with pixel-shattering TNT, multiplayer rooms and an online build contest.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--red:#e2322b;--sun:#ffd23f;--blue:#2f6fe0;--green:#3fae4f;--ink:#fff;--glass:rgba(14,18,32,.62);--panel:#191d2e;--line:#2c3350}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a1028;color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;user-select:none}
+#game canvas{display:block;width:100vw;height:100vh;cursor:crosshair}
+.hide{display:none!important}
+kbd{font:600 13px Rubik,sans-serif;background:#f2f2f2;color:#1d1d1d;border-radius:5px;padding:1px 7px;box-shadow:0 2px 0 #888;white-space:nowrap}
+
+/* HUD */
+#cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;mix-blend-mode:difference}
+#cross::before,#cross::after{content:"";position:absolute;background:#fff}
+#cross::before{left:10px;top:0;width:2px;height:22px}#cross::after{top:10px;left:0;height:2px;width:22px}
+#info{position:fixed;left:14px;top:14px;background:var(--glass);border-radius:10px;padding:8px 14px;font-size:14px;line-height:1.6;pointer-events:none;max-width:calc(100vw - 28px)}
+#info b{font-family:Bungee,sans-serif;font-weight:400;color:var(--sun);font-size:18px;margin-right:8px}
+#info i{font-style:normal;color:#ffb0aa}
+#visit{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--sun);color:#1d1d1d;border-radius:10px;padding:8px 16px;font-weight:600;font-size:15px;box-shadow:0 4px 0 #a47f00;max-width:calc(100vw - 28px);text-align:center;z-index:3}
+@media(max-width:1100px){#visit{top:64px}}
+#tip{position:fixed;left:0;right:0;bottom:104px;text-align:center;font-weight:800;font-size:18px;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.6);opacity:0;transition:opacity .4s;pointer-events:none}
+#flash{position:fixed;inset:0;background:radial-gradient(circle,#fff7d6,#ff9d3c);opacity:0;pointer-events:none;mix-blend-mode:screen}
+#hotbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;z-index:6;padding:6px;background:var(--glass);border-radius:14px;align-items:center}
+.slot{position:relative;width:58px;height:58px;border:3px solid rgba(255,255,255,.18);border-radius:9px;display:grid;place-items:center;background:rgba(0,0,0,.25);transition:transform .12s}
+.slot.sel{border-color:var(--sun);transform:translateY(-5px);box-shadow:0 0 0 2px #000,0 6px 16px rgba(0,0,0,.4)}
+.slot img{width:42px;height:42px;image-rendering:pixelated}
+.slot span{position:absolute;left:4px;top:0;font-size:11px;font-weight:800;opacity:.75}
+#hotbar .shape{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-10px);background:var(--sun);color:#1d1d1d;font-weight:800;font-size:13px;padding:2px 10px;border-radius:999px;white-space:nowrap}
+#chatlog{position:fixed;left:14px;bottom:110px;width:min(460px,calc(100vw - 28px));display:flex;flex-direction:column;gap:3px;pointer-events:none;z-index:4}
+.cl{background:rgba(8,12,28,.6);border-radius:7px;padding:3px 10px;font-size:15px;overflow-wrap:anywhere;transition:opacity 1s}
+.cl b{color:var(--sun);font-weight:600}.cl.sys{color:#a9c4ff}
+.cl.old{opacity:0}#chatlog.open .cl.old{opacity:1}
+#chatIn{position:fixed;left:14px;bottom:70px;width:min(460px,calc(100vw - 28px));z-index:7}
+#plist{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:7;min-width:260px;background:var(--panel);border:3px solid var(--line);border-radius:14px;padding:12px 16px}
+#plist h3{margin:0 0 6px;font:400 18px Bungee,sans-serif;color:var(--sun)}
+.pl{display:flex;justify-content:space-between;gap:16px;padding:3px 0;border-bottom:1px solid #262c45}
+.pl small{color:var(--sun);font-weight:800}
+
+/* overlays */
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;z-index:8;overflow:auto}
+#title{place-items:center start;padding:clamp(20px,6vw,90px);background:linear-gradient(90deg,rgba(6,10,26,.78),rgba(6,10,26,.35) 55%,rgba(6,10,26,0))}
+#pause,#sp,#mp,#settings,#help,#inv,#contest{background:rgba(6,10,26,.55)}
+.menu{width:min(440px,100%);display:grid;gap:14px}
+h1{font-family:Bungee,sans-serif;font-weight:400;font-size:clamp(64px,13vw,136px);line-height:1;margin:0 0 6px;letter-spacing:.02em;color:#fff;text-shadow:6px 6px 0 var(--red),12px 12px 0 #1d1d1d}
+.band{height:14px;margin:2px 0 6px;border-radius:3px;background:repeating-linear-gradient(-45deg,var(--sun) 0 14px,#1d1d1d 14px 28px)}
+.tag{margin:0 0 6px;font-size:18px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.btn{font:400 22px Bungee,sans-serif;color:#fff;background:var(--red);border:0;border-radius:12px;padding:12px 26px;min-height:56px;cursor:pointer;box-shadow:0 6px 0 #8f1712;transition:transform .08s;text-align:left}
+.btn.alt{background:var(--blue);box-shadow:0 6px 0 #173f8a}.btn.grn{background:var(--green);box-shadow:0 6px 0 #1f6b2a}
+.btn.dark{background:#2a3150;box-shadow:0 6px 0 #151a2e}
+.btn.sm{font-size:17px;padding:10px 20px;min-height:48px}
+.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(4px)}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn:focus-visible,.sbtn:focus-visible,#grid button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.note{font-size:14px;opacity:.78}
+.foot{font-size:13px;opacity:.65;margin-top:8px}
+.card{background:var(--panel);border:3px solid var(--line);border-radius:16px;padding:20px 22px 22px;width:min(760px,100%);margin-bottom:90px}
+.card h2{font:400 26px Bungee,sans-serif;margin:0;color:var(--sun)}
+.card h3{font-size:18px;margin:18px 0 8px}
+.card p{margin:0 0 12px;font-size:14px;opacity:.85}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+input,select{font:16px Rubik,sans-serif;color:#fff;background:#0f1322;border:2px solid #3a4266;border-radius:10px;padding:10px 12px;min-height:48px}
+input[type=text],input:not([type]){flex:1 1 220px}
+input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--sun)}
+input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;background:none;flex:1 1 160px}
+.sbtn{font:600 15px Rubik,sans-serif;color:#1d1d1d;background:var(--sun);border:0;border-radius:9px;padding:8px 16px;min-height:44px;cursor:pointer}
+.sbtn.on{background:#5fd36a}.sbtn.ghost{background:transparent;color:#fff;border:2px solid #4a5379}
+.sbtn.danger{background:#e2322b;color:#fff}
+.sbtn:disabled{opacity:.45;cursor:default}
+.box{background:#20263c;border-radius:12px;padding:4px 16px 14px;margin-top:14px}
+/* settings */
+#setList h3{color:var(--sun);font:400 16px Bungee,sans-serif;margin:20px 0 6px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;padding:8px 0;border-bottom:1px solid #262c45;cursor:pointer}
+.set .sd{grid-column:1/-1;opacity:.65;font-size:13px}
+.set .sv{min-width:52px;text-align:right;font-weight:600}
+.set input[type=text]{width:220px}
+/* help */
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 22px;font-size:15px}
+.keys div{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:3px 0}
+/* palette */
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+#grid button{font:600 13px Rubik,sans-serif;color:#fff;background:#252b43;border:2px solid transparent;border-radius:10px;padding:10px 4px 8px;display:grid;justify-items:center;gap:6px;cursor:pointer;min-height:44px}
+#grid button:hover{border-color:var(--sun);background:#2f3756}
+#grid img{width:44px;height:44px;image-rendering:pixelated}
+#shapes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+/* mods */
+#modList{display:grid;gap:10px}
+.mod{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:#252b43;border-radius:14px;padding:12px 14px;opacity:.7}
+.mod.on{opacity:1}
+.mod h3{margin:0 0 4px}.mod p{margin:0;font-size:.92em}
+.micons{display:flex;gap:4px}.micons img{width:44px;height:44px;image-rendering:pixelated;background:#141829;border-radius:8px}
+.mod .acts{display:flex;flex-direction:column;gap:6px}
+@media(max-width:640px){.mod{grid-template-columns:1fr}}
+/* skin editor */
+#skin{background:rgba(6,10,26,.55)}
+.skinwrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:22px;align-items:start}
+#skPrev{width:260px;height:360px;background:radial-gradient(circle at 50% 40%,#2c3560,#141829);border-radius:14px;cursor:grab;touch-action:none}
+#skColors{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.skc{display:flex;align-items:center;gap:8px;background:#252b43;border-radius:10px;padding:6px 10px;cursor:pointer}
+.skc input{width:36px;height:30px;min-height:0;padding:0;border:0;background:none;cursor:pointer}
+#skFace{display:grid;grid-template-columns:repeat(8,26px);grid-template-rows:repeat(8,26px);gap:1px;background:#0f1322;padding:2px;border-radius:6px;touch-action:none;cursor:crosshair}
+#skFace .px{width:26px;height:26px}
+#skPal{display:grid;grid-template-columns:repeat(2,40px);gap:6px}
+.sw{width:40px;height:40px;border-radius:9px;border:3px solid #3a4266;cursor:pointer}
+.sw.on{border-color:var(--sun);box-shadow:0 0 0 2px #000}
+@media(max-width:640px){.skinwrap{grid-template-columns:1fr}#skPrev{margin:auto}}
+/* multiplayer */
+.room{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#252b43;border-radius:12px;padding:10px 14px}
+.room .meta{display:flex;flex-direction:column}
+#roomList{display:grid;gap:8px}
+.code{font:400 30px Bungee,sans-serif;color:var(--sun);letter-spacing:.12em}
+#roomPlayers{margin-top:8px}
+/* contest */
+.theme{font-size:17px!important;opacity:1!important;background:#252b43;border-left:5px solid var(--sun);padding:8px 12px;border-radius:6px}
+.cnote{min-height:1.5em;font-weight:600;color:var(--sun);opacity:1!important;margin:8px 0 0!important}
+#entries{display:grid;gap:10px}
+.entry{display:grid;grid-template-columns:160px minmax(0,1fr) auto;gap:14px;align-items:center;background:#252b43;border-radius:12px;padding:10px}
+.entry .th{width:160px;aspect-ratio:16/9;border-radius:8px;background:#0f1322;object-fit:cover;display:block}
+.entry h4{margin:0;font-size:18px;overflow-wrap:anywhere}
+.entry .by,.entry .vc{margin:0!important}
+.entry .vc{font-weight:800;color:var(--sun);opacity:1!important;font-size:16px!important}
+.rank{font:400 14px Bungee,sans-serif;color:#9aa6d6}
+.acts{display:flex;flex-direction:column;gap:6px}
+.acct{margin:10px 0 4px}
+.pixlect-user-badge{display:flex;align-items:center;gap:10px}
+.pixlect-avatar{width:36px;height:36px;border-radius:50%;background:var(--blue);display:grid;place-items:center;font-weight:800}
+.pixlect-names{display:flex;flex-direction:column;line-height:1.2}.pixlect-names small{opacity:.7;font-size:12px}
+#pixlect-login[hidden]{display:none}
+.mine{font-size:13px;font-weight:800;color:#5fd36a;text-align:center}
+@media(max-width:640px){.slot{width:34px;height:34px}.slot img{width:24px;height:24px}#hotbar{gap:3px}
+  .entry{grid-template-columns:1fr}.entry .th{width:100%}.acts{flex-direction:row;flex-wrap:wrap}.set{grid-template-columns:1fr auto}}
+</style></head><body>
+<div id="game"></div>
+<div id="hud" class="hide"><div id="cross"></div><div id="info"></div><div id="tip"></div><div id="flash"></div>
+  <div id="chatlog" aria-live="polite"></div><input id="chatIn" class="hide" maxlength="200" placeholder="Say something, then press Enter" aria-label="Chat message">
+  <div id="plist" class="hide"><h3>Players</h3><div id="plistBody"></div></div></div>
+<div id="visit" class="hide"></div>
+<div id="hotbar" class="hide"></div>
+
+<!-- main menu: the island and its TNT keep running behind it -->
+<div id="title" class="overlay"><div class="menu">
+  <div><h1>BUILD</h1><div class="band"></div><p class="tag">Build anything. Blow it to pixels.</p></div>
+  <button class="btn" data-go="sp">Singleplayer</button>
+  <button class="btn alt" data-go="mp">Multiplayer</button>
+  <button class="btn grn" data-go="contest">Build contest</button>
+  <div class="row"><button class="btn dark sm" data-go="skin">Skin</button><button class="btn dark sm" data-go="mods">Mods</button><button class="btn dark sm" data-go="settings">Settings</button><button class="btn dark sm" data-go="help">How to play</button></div>
+  <p class="foot">Needs a keyboard and mouse. Your singleplayer world saves in this browser.</p>
+</div></div>
+
+<div id="sp" class="overlay hide"><div class="card">
+  <div class="chead"><h2>Singleplayer</h2><button class="sbtn ghost" data-go="back">Back</button></div>
+  <div class="menu" style="width:100%">
+    <button class="btn" id="spContinue">Continue my world</button>
+    <button class="btn alt" id="spIsland">New island world</button>
+    <button class="btn dark" id="spFlat">New flat world</button>
+  </div>
+  <p class="note" id="spNote" style="margin-top:14px"></p>
+</div></div>
+
+<div id="mp" class="overlay hide"><div class="card">
+  <div class="chead"><h2>Multiplayer</h2><button class="sbtn ghost" data-go="back">Back</button></div>
+  <p>Build and blast together. Everyone in a room shares one world.</p>
+  <div class="row"><label class="note" for="mpName">Your name</label><input id="mpName" maxlength="24"></div>
+  <p class="note" id="mpNameNote" style="margin-top:6px"></p>
+  <section class="box"><h3>Join a room</h3>
+    <div class="row"><input id="jCode" maxlength="6" placeholder="Room code, like K7QXP" aria-label="Room code" style="text-transform:uppercase"><button class="btn sm" id="jBtn">Join</button></div></section>
+  <section class="box"><h3>Create a room</h3>
+    <div class="row"><input id="rName" maxlength="40" aria-label="Room name">
+      <select id="rWorld" aria-label="World type"><option value="island">Island world</option><option value="flat">Flat world</option></select></div>
+    <div class="row" style="margin-top:10px"><label class="row note" style="gap:8px"><input type="checkbox" id="rPub" checked> Show in the public room list</label>
+      <button class="btn grn sm" id="rCreate">Create room</button></div></section>
+  <p class="cnote" id="mpNote" role="status"></p>
+  <h3>Public rooms</h3><div id="roomList"></div>
+</div></div>
+
+<div id="pause" class="overlay hide"><div class="card" style="width:min(520px,100%)">
+  <div class="chead"><h2>Paused</h2></div>
+  <div class="menu" style="width:100%">
+    <button class="btn" id="resume">Resume</button>
+    <div class="row"><button class="btn dark sm" data-go="skin">Skin</button><button class="btn dark sm" data-go="mods">Mods</button><button class="btn dark sm" data-go="settings">Settings</button><button class="btn dark sm" data-go="help">How to play</button><button class="btn dark sm" data-go="contest">Contest</button></div>
+  </div>
+  <section class="box hide" id="roomBox"><h3 id="roomName">Room</h3>
+    <div class="row"><span class="code" id="roomCode"></span><button class="sbtn" id="copyInvite">Copy invite link</button></div>
+    <div id="roomHost" class="row hide" style="margin-top:10px"><button class="sbtn ghost" id="lockBtn"></button><button class="sbtn ghost" id="pubBtn"></button><button class="sbtn danger" id="resetBtn">Reset the world</button></div>
+    <div id="roomPlayers"></div></section>
+  <button class="btn dark sm" id="quit" style="margin-top:16px;width:100%">Save and quit to title</button>
+</div></div>
+
+<div id="settings" class="overlay hide"><div class="card">
+  <div class="chead"><h2>Settings</h2><div class="row"><button class="sbtn ghost" id="setReset">Reset</button><button class="sbtn" data-go="back">Done</button></div></div>
+  <div id="setList"></div>
+</div></div>
+
+<div id="help" class="overlay hide"><div class="card">
+  <div class="chead"><h2>How to play</h2><button class="sbtn" data-go="back">Got it</button></div>
+  <p>Every block has 64 × 64 pixel textures. With <b>Separate pixels in explosions</b> on (Settings or <kbd>X</kbd>), blasts burst blocks into their own pixels.</p>
+  <div class="keys">
+    <div><kbd>WASD</kbd> move · <kbd>Mouse</kbd> look</div>
+    <div><kbd>Space</kbd> jump · tap twice to fly</div>
+    <div><kbd>Shift</kbd> fly down · <kbd>Ctrl</kbd> sprint</div>
+    <div><kbd>Left click</kbd> break</div>
+    <div><kbd>Right click</kbd> place</div>
+    <div><kbd>Middle click</kbd> pick block</div>
+    <div><kbd>1–9</kbd> / <kbd>Wheel</kbd> hotbar</div>
+    <div><kbd>E</kbd> block palette</div>
+    <div><kbd>G</kbd> full block, slab, vertical slab</div>
+    <div><kbd>[</kbd> <kbd>]</kbd> brush 1, 3 or 5</div>
+    <div><kbd>F</kbd> light the TNT you aim at</div>
+    <div>TNT launcher: click to fire</div>
+    <div><kbd>T</kbd> TNT rain where you aim</div>
+    <div><kbd>B</kbd> detonate every TNT block</div>
+    <div><kbd>X</kbd> pixel explosions on or off</div>
+    <div><kbd>R</kbd> rubble lands as blocks</div>
+    <div><kbd>Z</kbd> undo a build or a blast</div>
+    <div><kbd>F5</kbd> / <kbd>O</kbd> camera view</div>
+    <div><kbd>F2</kbd> screenshot</div>
+    <div><kbd>Enter</kbd> chat · hold <kbd>Tab</kbd> players</div>
+    <div><kbd>C</kbd> build contest · <kbd>V</kbd> vote</div>
+    <div><kbd>H</kbd> leave a visited build</div>
+    <div><kbd>Esc</kbd> pause menu</div>
+  </div>
+  <h3>TNT</h3>
+  <p>TNT (radius 4) · Mega TNT (8) · Cluster TNT throws 8 more · Drill TNT bores a deep shaft · Nuke (14) with a mushroom cloud. Obsidian is blast-proof.</p>
+  <h3>The Underworld</h3>
+  <p>Below every world is the Underworld: a cave of ashstone, glowing magma lakes, ember crystals and giant ember shrooms. Walk into the purple rift portal near the start to go down, and into the portal down there to come back. You can also just dig down. Build your own portals with Rift portal blocks.</p>
+  <h3>Bigger worlds and terrain</h3>
+  <p>Settings → World size picks Normal, Big or Huge maps. Worlds now have plains, forests, deserts with cactus, snowy hills, mountains, lakes and a sea all round. Hold <kbd>Space</kbd> to swim up in water.</p>
+  <h3>Ray tracing</h3>
+  <p>Settings → Ray tracing (or <kbd>Y</kbd>) traces light through the blocks: real sun shadows, soft shadows in corners, and lamps, magma and crystals that light up what is around them.</p>
+  <h3>Mods</h3>
+  <p>Open Mods from the menu to switch mods on or off and put their items in your hotbar.</p>
+  <ul>
+    <li><b>Gun Mod:</b> the pixel blaster fires while you hold the mouse and shatters blocks into pixels. The rocket launcher fires rockets that explode.</li>
+    <li><b>Car Mod:</b> right click to drop a car, then right click it or press <kbd>Q</kbd> to get in. <kbd>W</kbd> <kbd>S</kbd> drive, <kbd>A</kbd> <kbd>D</kbd> steer, <kbd>Space</kbd> brakes, the mouse turns the camera, <kbd>Q</kbd> gets out. Fast cars smash through walls.</li>
+    <li><b>Jetpack:</b> hold it and hold <kbd>Space</kbd> to fly up.</li>
+    <li><b>Black hole TNT:</b> light it and it swallows everything nearby for four seconds, then explodes.</li>
+    <li><b>Fireworks:</b> click to launch one.</li>
+  </ul>
+  <h3>Skins</h3>
+  <p>Open Skin from the menu to paint your own, or upload a 64 × 64 PNG. Download the template to see where the head, body, arms and legs go.</p>
+  <h3>Animals</h3>
+  <p>Boars, ducks, fluffs and mosslings wander the island. Spawn more with the spawn eggs in the palette (right click). Punch one three times, or blast it, and it pops into pixels. Blasts send them flying.</p>
+  <h3>Sand and gravel</h3>
+  <p>Sand and gravel fall when the block under them is gone, so craters cave in.</p>
+  <h3>Slabs</h3>
+  <p>Press <kbd>G</kbd> or pick a shape in the palette. A slab goes in the top or bottom half depending on where you click. A vertical slab hugs the face you click. Place a matching slab on a slab to make a full block. You walk up slabs without jumping.</p>
+</div></div>
+
+<div id="skin" class="overlay hide"><div class="card">
+  <div class="chead"><h2>Your skin</h2><div class="row"><button class="sbtn ghost" id="skRandom">Random</button><button class="sbtn ghost" id="skReset">Default</button><button class="sbtn" data-go="back">Done</button></div></div>
+  <p>Other players see your skin in multiplayer. It also shows in third-person view (<kbd>F5</kbd>). Drag the preview to turn it.</p>
+  <div class="skinwrap">
+    <canvas id="skPrev" width="260" height="360" aria-label="Skin preview"></canvas>
+    <div class="skctl">
+      <h3>Upload a skin</h3><p id="skUpNote" class="note"></p>
+      <div class="row"><button class="sbtn" id="skUpload">Upload skin</button><button class="sbtn ghost" id="skTemplate">Download template</button><button class="sbtn ghost hide" id="skRemove">Remove upload</button></div>
+      <input type="file" id="skFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+      <h3>Colours</h3><div id="skColors"></div>
+      <h3>Hair</h3><div id="skStyles" class="row"></div>
+      <h3>Face</h3><p>Pick a colour, then click or drag on the face.</p>
+      <div class="row" style="align-items:flex-start"><div id="skFace"></div><div id="skPal"></div></div>
+    </div>
+  </div>
+</div></div>
+
+<div id="mods" class="overlay hide"><div class="card">
+  <div class="chead"><h2>Mods</h2><button class="sbtn" data-go="back">Done</button></div>
+  <p>Mods add new items to the palette (<kbd>E</kbd>). Switch one off and its items leave the palette and your hotbar.</p>
+  <div id="modList"></div>
+</div></div>
+
+<div id="inv" class="overlay hide"><div class="card">
+  <div class="chead"><h2>Block palette</h2><button class="sbtn" id="invClose">Done</button></div>
+  <p>Click a block to put it in the highlighted hotbar slot. Number keys change the slot. Pick a shape for placing.</p>
+  <div id="shapes"></div>
+  <div id="grid"></div>
+</div></div>
+
+<div id="contest" class="overlay hide"><div class="card">
+  <div class="chead"><h2>Build contest</h2><button class="sbtn ghost" data-go="back">Close</button></div>
+  <div class="row acct"><button class="sbtn" id="pixlect-login" type="button">Sign in with PIXLECT</button><div id="authSlot"></div></div>
+  <p class="note" id="csign"></p>
+  <p class="theme" id="ctheme">Loading the contest…</p>
+  <div id="cowner" class="row hide"><input id="themeIn" maxlength="80" placeholder="Set this round's theme" aria-label="Contest theme"><button class="sbtn" id="themeSave">Save theme</button></div>
+  <div id="chome" class="row hide" style="margin-top:12px"><button class="sbtn" id="goHomeBtn">Back to my world</button><span class="note">You are visiting another player's build. Blasting it only changes your copy.</span></div>
+  <section class="box">
+    <h3>Enter your build</h3>
+    <p>Stand in the middle of your build and point the camera at it. Submitting saves the 40 × 40 block area around you, from the ground to the sky, plus a picture of your view. You get one entry: submitting again replaces it. Everyone sees your entry with your PIXLECT username.</p>
+    <div class="row"><input id="ctitle" maxlength="60" placeholder="Name your build" aria-label="Build name"><button class="btn sm" id="csubmit">Submit build</button></div>
+    <p class="cnote" id="cnote" role="status"></p>
+  </section>
+  <h3>Entries <span class="note" id="cvotes"></span></h3>
+  <div id="entries"></div>
+  <div class="row" style="margin-top:16px"><span class="note" id="cid"></span><button class="sbtn ghost" id="cidCopy" type="button">Copy ID</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/login.js"></script>
+<script src="js/game.js"></script>
+<script type="module" src="js/backend.js"></script>
+</body></html>
