@@ -10,6 +10,10 @@ const $=s=>document.querySelector(s);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const now=()=>performance.now()/1000;
+// show script errors on screen, so a problem can be reported without opening the developer tools
+addEventListener('error',e=>{if(!e.message||/Script error/.test(e.message))return;let b=document.getElementById('errBox');
+  if(!b){b=document.createElement('div');b.id='errBox';b.style.cssText='position:fixed;left:12px;bottom:12px;max-width:70vw;z-index:99;background:#7a1c1c;color:#fff;font:13px/1.4 monospace;padding:8px 12px;border-radius:8px;white-space:pre-wrap';document.body.append(b)}
+  b.textContent='Build hit an error: '+e.message+(e.lineno?' (game.js line '+e.lineno+')':'')});
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 
 /* ============================ settings ============================ */
@@ -822,9 +826,9 @@ function burstParts(b,o,power){b.g.updateMatrixWorld(true);const v=new THREE.Vec
       const L=Math.hypot(dx,dy,dz)||1,j=.8+Math.random()*.4;
       if(S.pixels)spawnPix(x,y,z,dx/L*s+(Math.random()-.5)*2,dy/L*s+3+Math.random()*3,dz/L*s+(Math.random()-.5)*2,p.col.r*j,p.col.g*j,p.col.b*j,ps*(.9+Math.random()*.3),4+Math.random()*3);
       else spawnChip(x,y,z,dx/L*s,dy/L*s+3,dz/L*s,p.col.r,p.col.g,p.col.b,1+Math.random(),.08+Math.random()*.06,20)}}}
-function popMob(m,o,power){burstParts(m,o,power||0);spawnSmoke(m.x,m.y+.5,m.z,1.2,1.2,.6,.95);tone('square',520,90,.06,.18);noise('bandpass',1800,400,.08,.15);
+function popMob(m,o,power){if(m.t===4&&modOn('villagers'))lastWords(m);burstParts(m,o,power||0);spawnSmoke(m.x,m.y+.5,m.z,1.2,1.2,.6,.95);tone('square',520,90,.06,.18);noise('bandpass',1800,400,.08,.15);
   if(room)outFx.push(['M',fx2(m.x),fx2(m.y),fx2(m.z),m.t,m.col].join(','));removeMob(m)}
-function hurtMob(m,dir){if(m.t===4&&m.hp>1)speak(m,'hurt',true);m.hp--;m.hurt=.35;m.vx+=dir.x*6;m.vz+=dir.z*6;m.vy=5;m.ground=false;m.flee=3;m.walk=true;m.ty=Math.atan2(-dir.x,-dir.z);
+function hurtMob(m,dir){if(m.t===4&&m.hp>1&&modOn('villagers'))speak(m,'hurt',true);m.hp--;m.hurt=.35;m.vx+=dir.x*6;m.vz+=dir.z*6;m.vy=5;m.ground=false;m.flee=3;m.walk=true;m.ty=Math.atan2(-dir.x,-dir.z);
   tone('triangle',300+m.t*90,160,.06,.12);if(m.hp<=0)popMob(m,null,0)}
 function blastMobs(x,y,z,r){for(const m of mobs.slice()){const dx=m.x-x,dy=m.y+.4-y,dz=m.z-z,d=Math.hypot(dx,dy,dz)||.1;if(d>r*2.4)continue;
   if(d<r*.7){popMob(m,[x,y,z],r);continue}
@@ -842,7 +846,7 @@ function animModel(b,dt,hs,airborne,t){b.phase+=dt*hs*5;const L=MOBS[b.t].legs,s
   b.legs.forEach((l,i)=>{l.rotation.x=Math.sin(b.phase)*sw*(L[i]||1)});
   b.wings.forEach((w,i)=>{w.rotation.z=(i?-1:1)*(airborne?.4+Math.sin(t*28)*.7:.05)});
   if(MOBS[b.t].hop)b.g.scale.set(1,1+clamp((b.vy||0)*.025,-.15,.18),1)}
-function updateMobs(dt,t){for(const m of mobs.slice()){const T_=MOBS[m.t],w=T_.w,h=T_.h,sol=(x,y,z)=>boxSolid(x-w,y,z-w,x+w,y+h,z+w,true);
+function updateMobs(dt,t){updateGhosts(dt);for(const m of mobs.slice()){const T_=MOBS[m.t],w=T_.w,h=T_.h,sol=(x,y,z)=>boxSolid(x-w,y,z-w,x+w,y+h,z+w,true);
   m.timer-=dt;if(m.flee>0)m.flee-=dt;if(m.hurt>0)m.hurt-=dt;
   if(m.t===4)villagerTick(m,dt);
   if(m.timer<=0&&m.ground&&!m.air){if(m.flee<=0){m.walk=Math.random()<.6;m.ty=Math.random()*6.283;if(m.hx!=null&&Math.hypot(m.hx-m.x,m.hz-m.z)>8){m.walk=true;m.ty=Math.atan2(-(m.hx-m.x),-(m.hz-m.z))}}m.timer=m.walk?2+Math.random()*4:1.5+Math.random()*3}
@@ -866,30 +870,48 @@ function spawnVillagers(){if(!modOn('villagers'))return;for(const v of villages)
   const m=spawnMob(4,v.x+.5+Math.cos(a)*r,v.g+1,v.z+.5+Math.sin(a)*r,(Math.random()*8)|0);if(m){m.hx=v.x+.5;m.hz=v.z+.5}}}
 const SAY={
   hello:['Hello!','Oh, hi there!','Welcome, traveller!','Nice day, isn’t it?','Hey! Long time no see.','Greetings, builder!'],
-  chat:['I lost my favourite bucket again.','Have you seen the ducks? They look suspicious.','I love my little house.','Do not blow up the well, please.',
-    'My cousin lives in the Underworld. He never visits.','I heard a boom earlier. Was that you?','The mosslings keep eating my garden.',
-    'I am thinking about getting a car.','Why is the sky so blue? Nobody knows.','I once saw a black hole. Zero stars.','Pixels everywhere these days.',
-    'I should really fix my roof.','Fireworks tonight? I hope so!','I counted the trees. There are a lot.'],
-  hurt:['Ow!','Why are you hitting me?','Hey! Stop that!','What did I ever do to you?','Ouch! That hurt!','Rude!','I am telling the mayor!','Not the face!'],
+  chat:['I stared at a cloud for ten minutes today. Productive!','Did you know dirt is made of... dirt?','I think a chicken was following me earlier.',
+    'Have you ever tried jumping? It’s crazy!','I found a cool rock, then I lost it.','Rumor has it the sun goes down every single night.',
+    'I almost walked into a hole today, good thing I turned left.','Do you think the player knows we’re talking about them?',
+    'I lost my favourite bucket again.','Have you seen the ducks? They look suspicious.','Do not blow up the well, please.',
+    'My cousin lives in the Underworld. He never visits.','The mosslings keep eating my garden.','I am thinking about getting a car.'],
+  hurt:['Why are you hitting me?','Hey! Watch where you’re swinging that!','I’m telling my mom!','Why me?! Go hit a tree or something!',
+    'That’s assault! Probably!','Okay, rude.','My pixels! You’re messing up my pixels!','Not the face! NOT THE FACE!','Is that the best you’ve got? ...Please say yes.'],
+  die:['Tell my cow... I loved her...','I didn’t even finish my apple...','Respawning in 3... 2... wait, do I respawn?','Nooo, I was just getting good at walking!',
+    'Remember meeeee...','Well, this is awkward.','Curse you, player!','I regret nothing! Okay, maybe a little!'],
+  boom:['Was that thunder, or are we in trouble?','My ears are ringing! Do I even have ears?','Who gave the player gunpowder?!','Did the ground just disappear?!',
+    'Awesome! ...Wait, is my house okay?','BOOM! Haha, do it again!','Run away! Run away!','Oh great, now there’s a giant hole there.'],
   fly:['Aaaaaah!','Not again!','I can fly! Wait, no!','Whoaaa!','Put me down!'],
-  boom:['What was that?!','My house!','Somebody call for help!','Was that TNT?!']};
+  gift:['Ooh, shiny! Is it edible?','For me?! You shouldn’t have! Seriously, what is this?','Five-star meal, right here.','I’m gonna put this in my pocket and forget about it forever.'],
+  flee:['Nope, nope, nope, nope!','Legs, don’t fail me now!','Why am I so slow?!','I’m too young to despawn!'],
+  night:['Is it dark, or did I close my eyes?','Spooky noises! I do NOT like spooky noises!','Where did the sun go?! Who stole it?!','Great, now my hair is wet.']};
 const pick=a=>a[(Math.random()*a.length)|0];
 let sayGlobal=0;const voicePitch=id=>.7+hash(String(id).split('').reduce((a,c)=>a*31+c.charCodeAt(0)|0,3),5)*.9;
+function dropBubble(m){if(!m.bubble)return;m.g.remove(m.bubble);m.bubble.material.map.dispose();m.bubble.material.dispose();m.bubble=null}
 function speak(m,kind,force){const t=now();if(!force&&(t<sayGlobal||t<(m.sayT||0)))return;const text=pick(SAY[kind]);m.sayT=t+6+Math.random()*8;sayGlobal=t+2.5;
-  if(m.bubble){m.g.remove(m.bubble);m.bubble.material.map.dispose();m.bubble.material.dispose()}
-  const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.font='600 34px Rubik,sans-serif';
-  const w=Math.min(500,g.measureText(text).width+36);g.fillStyle='rgba(255,255,255,.94)';g.beginPath();g.roundRect?g.roundRect((512-w)/2,10,w,62,18):g.rect((512-w)/2,10,w,62);g.fill();
-  g.beginPath();g.moveTo(240,70);g.lineTo(256,90);g.lineTo(272,70);g.fill();g.fillStyle='#1d1d22';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,42,470);
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(2.4,.45,1);s.position.y=2.35;s.renderOrder=11;
-  m.g.add(s);m.bubble=s;m.bubbleT=3.2;
+  dropBubble(m);
+  // speech bubble, wrapped onto two lines when the line is long
+  const c=document.createElement('canvas');c.width=512;c.height=150;const g=c.getContext('2d');g.font='600 32px Rubik,sans-serif';
+  let lines=[text];if(g.measureText(text).width>460){const w=text.split(' '),k=Math.ceil(w.length/2);lines=[w.slice(0,k).join(' '),w.slice(k).join(' ')]}
+  const bw=Math.min(500,Math.max(...lines.map(l=>g.measureText(l).width))+36),bh=lines.length*38+22,top=128-bh;
+  g.fillStyle='rgba(255,255,255,.94)';g.beginPath();g.roundRect?g.roundRect((512-bw)/2,top,bw,bh,18):g.rect((512-bw)/2,top,bw,bh);g.fill();
+  g.beginPath();g.moveTo(240,127);g.lineTo(256,146);g.lineTo(272,127);g.fill();g.fillStyle='#1d1d22';g.textAlign='center';g.textBaseline='middle';
+  lines.forEach((l,i)=>g.fillText(l,256,top+30+i*38,470));
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(2.4,.7,1);s.position.y=2.45;s.renderOrder=11;
+  m.g.add(s);m.bubble=s;m.bubbleT=Math.max(3.2,text.length*.07);
   const d=Math.hypot(P.x-m.x,P.y-m.y,P.z-m.z);
   if(S.voices&&window.speechSynthesis&&d<24){try{if(force)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
-    u.pitch=voicePitch(m.id||m.key||'v');u.rate=kind==='fly'?1.4:1.05;u.volume=clamp(S.volume*(1-d/24),0,1);
+    u.pitch=voicePitch(m.id||m.key||'v');u.rate=kind==='fly'||kind==='flee'?1.4:1.05;u.volume=clamp(S.volume*(1-d/24),0,1);
     const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(vs.length)u.voice=vs[(voicePitch(m.id||'v')*997|0)%vs.length];speechSynthesis.speak(u)}catch(e){}}}
-function villagerTick(m,dt){if(m.bubble&&(m.bubbleT-=dt)<=0){m.g.remove(m.bubble);m.bubble.material.map.dispose();m.bubble.material.dispose();m.bubble=null}
+function villagerTick(m,dt){if(m.bubble&&(m.bubbleT-=dt)<=0)dropBubble(m);
   if(!inGame||!modOn('villagers'))return;const d=Math.hypot(P.x-m.x,P.z-m.z);
-  if(d<4&&!m.greeted){m.greeted=true;speak(m,'hello')}else if(d>10)m.greeted=false;else if(d<9&&Math.random()<dt*.08)speak(m,'chat')}
-// multiplayer: each player sends their own animals; everyone else draws them as puppets
+  if(m.flee>0&&m.hp>0){if(d<16&&Math.random()<dt*.5)speak(m,'flee');return}
+  if(d<4&&!m.greeted){m.greeted=true;speak(m,'hello')}else if(d>10)m.greeted=false;
+  else if(d<9&&Math.random()<dt*.08)speak(m,envMode===0&&light<.55&&Math.random()<.5?'night':'chat')}
+// last words: the bubble stays where the villager was for a moment
+const ghosts=[];
+function lastWords(m){const g=new THREE.Group();g.position.set(m.x,m.y,m.z);scene.add(g);const h={g,x:m.x,y:m.y,z:m.z,id:m.id,life:4};speak(h,'die',true);ghosts.push(h)}
+function updateGhosts(dt){for(let i=ghosts.length-1;i>=0;i--){const h=ghosts[i];if((h.life-=dt)>0)continue;dropBubble(h);scene.remove(h.g);ghosts.splice(i,1)}}// multiplayer: each player sends their own animals; everyone else draws them as puppets
 let mobStr='',mobStrT=0;
 function mobString(t){if(t-mobStrT>.5){mobStrT=t;mobStr=mobs.slice(0,30).map(m=>[m.id,m.t,fx2(m.x),fx2(m.y),fx2(m.z),Math.round(m.yaw*100)/100,m.col].join(',')).join('|')}return mobStr}
 function syncPuppets(owner,s){const keep=new Set();
@@ -1268,7 +1290,7 @@ function renderSettings(){const box=$('#setList');box.textContent='';
     else{input=el('input');input.type='text';input.maxLength=24;input.value=S[k];input.onchange=()=>{S[k]=input.value.trim().slice(0,24)||DEF.name||S[k];applyS(k)}}
     if(input)row.append(input);if(typeof extra==='string')row.append(el('small','sd',extra));box.append(row)}}
 const clockText=t=>{const m=Math.round(((t*24+6)%24)*60);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
-function applyS(k){if(k==='worldSize'){saveS();saveSP();tip('Loading a '+S.worldSize+' × '+S.worldSize+' world…');setTimeout(()=>{location.href=location.pathname+(LOCALNET?'?net=local':'')},400);return}if(k==='volume'&&master)master.gain.value=S.volume;if(k==='time')tod=S.time;if(k==='pixelAmount'&&pnext>=pixBudget())pnext=0;
+function applyS(k){if(k==='rt'&&S.rt&&!RT.ok){S.rt=0;saveS();tip(RT_OFF());renderSettings();return}if(k==='worldSize'){saveS();saveSP();tip('Loading a '+S.worldSize+' × '+S.worldSize+' world…');setTimeout(()=>{location.href=location.pathname+(LOCALNET?'?net=local':'')},400);return}if(k==='volume'&&master)master.gain.value=S.volume;if(k==='time')tod=S.time;if(k==='pixelAmount'&&pnext>=pixBudget())pnext=0;
   if(k==='name'&&selfAv){disposeAvatar(selfAv);selfAv=null}saveS()}
 $('#setReset').onclick=()=>{const n=S.name;Object.assign(S,DEF,{name:n});saveS();applyS('volume');tod=S.time;renderSettings();tip('Settings reset')};
 
@@ -1333,7 +1355,7 @@ addEventListener('keydown',e=>{
     case 'KeyR':S.rubble=!S.rubble;saveS();tip(S.rubble?'Rubble lands as blocks':'Rubble crumbles away');break;
     case 'F5':case 'KeyO':view=(view+1)%3;tip(['First person','Third person','Front view'][view]);break;
     case 'F2':screenshot();break;
-    case 'KeyY':if(!RT.ok){tip('Ray tracing needs WebGL 2, which this browser does not have');break}S.rt=S.rt?0:1;saveS();tip(S.rt?'Ray tracing on':'Ray tracing off');break;
+    case 'KeyY':if(!RT.ok){tip(RT_OFF());break}S.rt=S.rt?0:1;saveS();tip(S.rt?'Ray tracing on':'Ray tracing off');break;
     case 'BracketLeft':brush=Math.max(0,brush-1);tip(`Brush ${brush*2+1}×${brush*2+1}`);break;
     case 'BracketRight':brush=Math.min(2,brush+1);tip(`Brush ${brush*2+1}×${brush*2+1}`);break;
   }});
@@ -1365,7 +1387,7 @@ function placeShape(h){if(placeMode===1){if(h.ny===1)return 1;if(h.ny===-1)retur
     return Math.abs(_d.x)>Math.abs(_d.z)?(_d.x>0?4:3):(_d.z>0?6:5)}return 0}
 function act(btn,repeat){const h=target,item=slots[sel];swing();
   if(driving)return;
-  if(btn===2&&!repeat){const ch=rayCar(5);if(ch&&(!h||ch.t<h.t)){enterCar(ch.c);return}const mh=rayMob(4.5);if(mh&&mh.m.t===4&&(!h||mh.t<h.t)){speak(mh.m,Math.random()<.3?'hello':'chat',true);return}}
+  if(btn===2&&!repeat){const ch=rayCar(5);if(ch&&(!h||ch.t<h.t)){enterCar(ch.c);return}const mh=rayMob(4.5);if(mh&&mh.m.t===4&&(!h||mh.t<h.t)){const it=slots[sel],give=isBlock(it)||isEgg(it)||it===FIREWORK;speak(mh.m,give?'gift':Math.random()<.3?'hello':'chat',true);if(give)for(let k=0;k<10;k++)spawnChip(mh.m.x,mh.m.y+1.4,mh.m.z,(Math.random()-.5)*3,2+Math.random()*2,(Math.random()-.5)*3,1,.85,.3,.8,.06,6);return}}
   if(!itemOn(item)){tip('That mod is switched off in the Mods menu');return}
   if(item===LAUNCHER){if(btn!==1&&canEdit())launch();return}
   if(item===BLASTER){if(btn!==1)fireBlaster();return}
@@ -1680,7 +1702,10 @@ function updateVisitBanner(){const v=$('#visit');if(!visiting){v.classList.add('
 // surface for ambient occlusion and the glow of lamps, magma and ember crystals. A last pass lights
 // the full-resolution picture with the result.
 const RT=(()=>{
-  const ok=!!(THREE.DataTexture3D&&renderer.capabilities.isWebGL2);if(!ok)return {ok:false,render(){}};
+  // ray tracing needs a real graphics card: computers that draw 3D in software (no GPU) can't run it
+  let gpu='';try{const gl=renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');gpu=x?String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)):''}catch(e){}
+  const soft=/swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic/i.test(gpu);
+  const ok=!soft&&!!(THREE.DataTexture3D&&renderer.capabilities.isWebGL2);if(!ok){if(S.rt){S.rt=0;saveS()}return {ok:false,soft,gpu,render(){}}}
   const vox=new Uint8Array(N),OCC=new Uint8Array(256);
   for(let i=1;i<B.length;i++){const b=B[i];OCC[i]=b.pass?0:b.glow?204:b.glass?90:b.soft?140:255}
   const vtex=new THREE.DataTexture3D(vox,W,D,H);vtex.format=THREE.RedFormat;vtex.type=THREE.UnsignedByteType;
@@ -1738,10 +1763,11 @@ void main(){vec4 col=texture2D(tColor,vUv);if(texture2D(tDepth,vUv).x>=1.){gl_Fr
   // if the GPU gives up, switch ray tracing off and reload
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(!S.rt)return;S.rt=0;saveS();
     tip('Ray tracing was too heavy for this graphics card, so it is off now. Reloading…');setTimeout(()=>location.reload(),1800)});
-  return {ok:true,render}})();
+  return {ok:true,soft:false,gpu,render}})();
+const RT_OFF=()=>RT.soft?'Ray tracing needs a graphics card. This computer draws 3D without one, so it stays off.':'Ray tracing needs WebGL 2, which this browser does not have.';
 
 /* ============================ main loop ============================ */
-let carCamYaw=0,target=null,last=performance.now(),hudT=0,t0=0,demoT=2,demoN=0,saveT=30;
+let slowN=0,carCamYaw=0,target=null,last=performance.now(),hudT=0,t0=0,demoT=2,demoN=0,saveT=30;
 function updatePlayer(dt){const ctl=mode==='play';if(driving){bobAmp=0;return}
   if(ctl){if(keys.ArrowLeft)P.yaw+=2*dt;if(keys.ArrowRight)P.yaw-=2*dt;if(keys.ArrowUp)P.pitch=Math.min(1.55,P.pitch+1.5*dt);if(keys.ArrowDown)P.pitch=Math.max(-1.55,P.pitch-1.5*dt)}
   let mx=ctl?(keys.KeyD?1:0)-(keys.KeyA?1:0):0,mz=ctl?(keys.KeyS?1:0)-(keys.KeyW?1:0):0;const l=Math.hypot(mx,mz)||1;mx/=l;mz/=l;
@@ -1784,7 +1810,9 @@ function demo(dt){demoT-=dt;if(demoT>0)return;demoT=3.5+Math.random()*3;
   const a=Math.random()*6.283,r=4+Math.random()*16,id=[TNT,TNT,MEGA,CLUSTER,DRILL][(Math.random()*5)|0];
   spawnLit(C+Math.cos(a)*r,H+2,C+Math.sin(a)*r,id,2.6+Math.random(),0,0,0,null,6)}
 function renderFrame(){if(S.rt&&RT.ok)RT.render();else{renderer.clear();renderer.render(scene,camera)}if(inGame&&view===0&&mode!=='title'&&hand.visible){renderer.clearDepth();renderer.render(handScene,handCam)}}
-function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;const T1=now();
+function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000,dt=Math.min(.05,raw);
+  // if ray tracing makes frames take too long, switch it off
+  if(S.rt&&inGame){slowN=raw>.3?slowN+1:0;if(slowN>=4){S.rt=0;saveS();slowN=0;tip('Ray tracing was too slow on this computer, so it is off now. Press Y to try again.')}}last=t;const T1=now();
   const sim=mode!=='paused'||!!room;
   if(inGame&&(mode==='play'||mode==='chat'||(mode==='paused'&&room)))updatePlayer(dt);
   if(mode==='title')demo(dt);
