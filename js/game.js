@@ -212,14 +212,20 @@ function tree(x,h,z,bio){if(bio==='desert'){const t=2+(hash(x,z+5)*3|0);for(let 
   if(bio==='snow')wset(x,h+th+2,z,LEAVES);for(let y=1;y<=th;y++)wset(x,h+y,z,LOG)}
 // a rift portal: obsidian frame with rift blocks inside, facing +z
 function portal(x,y,z){for(let dy=0;dy<5;dy++)for(let dx=0;dx<4;dx++){const edge=dx===0||dx===3||dy===0||dy===4;wset(x+dx,y+dy,z,edge?OBSIDIAN:RIFT)}}
-let villages=[];
-function generate(){world.fill(0);shapes.fill(0);villages=[];genUnderworld();
+let villages=[],city=null;
+// which structures generate: a Create World choice, saved with the world (multiplayer worlds have all of them)
+let structures={village:true,city:true,castle:true};
+function generate(){world.fill(0);shapes.fill(0);villages=[];city=null;genUnderworld();
   const HM=new Int16Array(W*D),BI=new Array(W*D);
   for(let z=0;z<D;z++)for(let x=0;x<W;x++){const h=heightAt(x,z),b=biomeAt(x,z);HM[x+z*W]=h;BI[x+z*W]=b;surfaceColumn(x,z,h,b)}
-  if(room||(typeof modOn==='function'&&modOn('villagers')))genVillages(HM,BI);
+  if(room||structures.village)genVillages(HM,BI);
+  if(structures.city)genCity(HM);
   for(let z=3;z<D-3;z++)for(let x=3;x<W-3;x++){const b=BI[x+z*W],h=HM[x+z*W],p=b==='forest'?.035:b==='desert'?.006:b==='snow'?.012:.009;
     if(hash(x*3+7,z*5+1)>=p||Math.hypot(x-C,z-C)<=24||h<=SEA+1||h>=BASE+36)continue;
-    if(villages.some(v=>Math.hypot(x-v.x,z-v.z)<14))continue;tree(x,h,z,b)}
+    if(villages.some(v=>Math.hypot(x-v.x,z-v.z)<14))continue;
+    if(city&&Math.hypot(x-city.x,z-city.z)<30)continue;
+    if(x>=C-26&&x<=C-2&&z>=C+5&&z<=C+29)continue;// keep the castle grounds clear
+    tree(x,h,z,b)}
   const g=FLAT+1;
   for(let y=g;y<g+12;y++)for(let z=C-10;z<=C-6;z++)for(let x=C+6;x<=C+10;x++){
     if(!(x===C+6||x===C+10||z===C-10||z===C-6))continue;const win=(y-g)%4===2&&(x===C+8||z===C-8);wset(x,y,z,win?GLASS:(y===g+11?COBBLE:BRICK))}
@@ -230,13 +236,16 @@ function generate(){world.fill(0);shapes.fill(0);villages=[];genUnderworld();
   for(let y=g;y<g+4;y++)wset(C-4,y,C-9,COBBLE);wset(C-4,g+4,C-9,CLUSTER);
   for(let z=C+2;z<=C+4;z++)for(let x=C+6;x<=C+8;x++)wset(x,g,z,GOLD);wset(C+7,g+1,C+3,LAMP);
   for(let k=0;k<4;k++)wset(C-6+k,g+(k>>1),C-2,STONEBRICK,k%2?0:1);// a little slab staircase
+  if(structures.castle)genCastle(g);
   // the rift portal to the Underworld, and its twin down below
   portal(C-12,g,C+12);undergroundPortal(C-12,C+12)}
 function undergroundPortal(x,z){let f=BASE-3;while(f>2&&world[idx(x+1,f,z)])f--;while(f>1&&!world[idx(x+1,f-1,z)])f--;
   for(let dz=-2;dz<=3;dz++)for(let dx=-1;dx<=4;dx++){for(let y=f;y<f+6;y++)wset(x+dx,y,z+dz,0);wset(x+dx,f-1,z+dz,ASH)}
   portal(x,f,z)}
-function flatWorld(){world.fill(0);shapes.fill(0);villages=[];genUnderworld(true);
+function flatWorld(){world.fill(0);shapes.fill(0);villages=[];city=null;genUnderworld(true);
   for(let z=0;z<D;z++)for(let x=0;x<W;x++)for(let y=BASE;y<=FLAT;y++)world[idx(x,y,z)]=y<FLAT-3?STONE:y<FLAT?DIRT:GRASS;
+  if(structures.city)genCity(null,FLAT);
+  if(structures.castle)genCastle(FLAT+1);
   portal(C-12,FLAT+1,C+12);undergroundPortal(C-12,C+12)}
 
 /* ---------- villages (Villagers Mod) ---------- */

@@ -131,6 +131,8 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
 .pixlect-names{display:flex;flex-direction:column;line-height:1.2}.pixlect-names small{opacity:.7;font-size:12px}
 #pixlect-login[hidden]{display:none}
 .mine{font-size:13px;font-weight:800;color:#5fd36a;text-align:center}
+.chk{display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px;padding:4px 2px}
+.chk input{width:16px;height:16px;accent-color:#3fae4f}
 body.photo #cross,body.photo #info,body.photo #hotbar,body.photo #chatlog,body.photo #visit{display:none!important}
 @media(max-width:640px){.slot{width:34px;height:34px}.slot img{width:24px;height:24px}#hotbar{gap:3px}
   .entry{grid-template-columns:1fr}.entry .th{width:100%}.acts{flex-direction:row;flex-wrap:wrap}.set{grid-template-columns:1fr auto}}
@@ -176,6 +178,11 @@ body.photo #cross,body.photo #info,body.photo #hotbar,body.photo #chatlog,body.p
   <section class="box"><h3>Game mode</h3>
     <p><b>Sandbox</b> — build and blast freely.</p>
     <p class="note">Multiplayer has access of <b>Limited (PvP)</b>.</p></section>
+  <section class="box"><h3>Structures</h3>
+    <label class="chk"><input type="checkbox" id="cwVillage" checked> Village</label>
+    <label class="chk"><input type="checkbox" id="cwCity" checked> City</label>
+    <label class="chk"><input type="checkbox" id="cwCastle" checked> Empire Castle (for Rift)</label>
+    <p class="note">The Empire Castle holds the rift portal down to the pale Underworld.</p></section>
   <button class="btn grn" id="cwCreate" style="margin-top:6px">Create world</button>
 </div></div>
 
