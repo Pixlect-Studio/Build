@@ -175,8 +175,12 @@ body.photo #cross,body.photo #info,body.photo #hotbar,body.photo #chatlog,body.p
   <div class="row" style="margin-top:10px">
     <select id="cwType" aria-label="World type"><option value="island">Island world</option><option value="flat">Flat world</option></select>
     <select id="cwSize" aria-label="World size"><option value="128">Normal (128 × 128)</option><option value="256">Big (256 × 256)</option><option value="384">Huge (384 × 384)</option></select></div>
+  <section class="box"><h3>World loading</h3>
+    <label class="chk"><input type="checkbox" id="cwInf"> Infinite: new land loads in as you walk</label>
+    <p class="note">The world size picks how much land is loaded around you. Infinite worlds are singleplayer.</p></section>
+  <div class="row" style="margin-top:10px"><label class="note" for="cwSeed">Seed</label><input id="cwSeed" maxlength="32" placeholder="Empty: a random world"><button class="sbtn" id="cwDice" type="button" title="Pick a random seed" aria-label="Pick a random seed">🎲</button></div>
   <section class="box"><h3>Game mode</h3>
-    <p><b>Sandbox</b> — build and blast freely.</p>
+    <p><b>Sandbox</b>: build and blast freely. There are no lives.</p>
     <p class="note">Multiplayer has access of <b>Limited (PvP)</b>.</p></section>
   <section class="box"><h3>Structures</h3>
     <label class="chk"><input type="checkbox" id="cwVillage" checked> Village</label>
