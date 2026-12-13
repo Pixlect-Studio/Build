@@ -82,6 +82,18 @@ input[type=range]{accent-color:var(--sun);padding:0;min-height:0;border:0;backgr
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 22px;font-size:15px}
 .keys div{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:3px 0}
 /* palette */
+.ipad{background:#15171c;border:2px solid #3a3f4c;border-radius:34px;padding:22px 22px 12px;width:min(900px,100%);margin-bottom:90px;box-shadow:0 20px 60px rgba(0,0,0,.55),inset 0 0 0 6px #0b0c10}
+.ipadScreen{background:var(--panel);border-radius:14px;padding:16px 18px 18px}
+.ipadScreen h2{font:400 24px Bungee,sans-serif;margin:0;color:var(--sun)}
+.ipadHome{width:40px;height:40px;border-radius:50%;border:2px solid #3a3f4c;margin:10px auto 0}
+.tabBody{display:grid;grid-template-columns:170px 1fr;gap:14px;margin-top:10px}
+#tabList{display:flex;flex-direction:column;gap:5px;max-height:470px;overflow:auto}
+.tabItem{font:600 13px Rubik,sans-serif;color:#fff;background:#252b43;border:2px solid transparent;border-radius:9px;padding:8px 10px;text-align:left;cursor:pointer}
+.tabItem:hover{border-color:var(--sun)}.tabItem.on{background:#2f6fe0;border-color:#9fc6ff}
+.tabView canvas{width:100%;height:auto;border-radius:10px;display:block;image-rendering:pixelated}
+.tabView h3{margin:10px 0 4px;font-size:18px}.tabView p{margin:0 0 6px;font-size:14px}
+.tabBtns{gap:6px;flex-wrap:wrap}
+@media (max-width:640px){.tabBody{grid-template-columns:1fr}#tabList{flex-direction:row;flex-wrap:wrap;max-height:none}}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 #grid button{font:600 13px Rubik,sans-serif;color:#fff;background:#252b43;border:2px solid transparent;border-radius:10px;padding:10px 4px 8px;display:grid;justify-items:center;gap:6px;cursor:pointer;min-height:44px}
 #grid button:hover{border-color:var(--sun);background:#2f3756}
@@ -320,6 +332,23 @@ body.photo #cross,body.photo #info,body.photo #hotbar,body.photo #chatlog,body.p
   <div class="chead"><h2>Resource packs</h2><button class="sbtn" data-go="back">Done</button></div>
   <p>A resource pack recolours every block texture in the game. Your pick saves with your settings.</p>
   <div id="packList" class="row"></div>
+</div></div>
+
+<div id="tablet" class="overlay hide"><div class="ipad">
+  <div class="ipadScreen">
+    <div class="chead"><h2>Blueprints</h2><button class="sbtn ghost" id="tabClose">Close</button></div>
+    <div class="tabBody">
+      <div id="tabList"></div>
+      <div class="tabView">
+        <canvas id="tabCv" width="560" height="360"></canvas>
+        <h3 id="tabName"></h3><p id="tabDesc"></p><p class="note" id="tabMeta"></p>
+        <div class="row tabBtns"><button class="sbtn ghost" id="tabPrev" title="Previous (←)">◀</button><button class="sbtn ghost" id="tabRotL" title="Turn left">⟲</button>
+          <button class="sbtn ghost" id="tabRotR" title="Turn right">⟳</button><button class="sbtn ghost" id="tabNext" title="Next (→)">▶</button>
+          <button class="sbtn ghost" id="tabRand">🎲 Random</button><button class="sbtn" id="tabPlace">Place it</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="ipadHome"></div>
 </div></div>
 
 <div id="inv" class="overlay hide"><div class="card">

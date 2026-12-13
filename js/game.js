@@ -18,7 +18,7 @@ const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 
 /* ============================ settings ============================ */
 const DEF={physics:true,water:true,pixels:true,pixelSize:32,pixelAmount:1,rubble:true,mobs:true,shake:true,bob:true,hand:true,fov:75,sens:1,invert:false,autojump:false,
-  volume:.8,daycycle:true,time:.3,name:'',mods:{},worldSize:128,rt:0,voices:true,resScale:1,fog:1,clouds:true,bright:1,pack:'default',modsWiped:false};
+  volume:.8,shadows:true,weather:true,daycycle:true,time:.3,name:'',mods:{},worldSize:128,rt:0,voices:true,resScale:1,fog:1,clouds:true,bright:1,pack:'default',modsWiped:false};
 const S={...DEF};
 try{const s=JSON.parse(localStorage.getItem('build:settings')||'{}');for(const k in DEF)if(typeof s[k]===typeof DEF[k])S[k]=s[k]}catch(e){}
 // every mod starts switched off (one-time reset of saved mod prefs too)
@@ -184,6 +184,23 @@ T.lantern=tile((u,v)=>{if(u%5<.6||v<1.5||v>14.5)return nz([60,60,66],3);return n
 T.stem=tile((u,v)=>nz([66,150,52],6));
 T.petalR=tile((u,v)=>Math.hypot(u-8,v-8)<2?[250,210,60]:nz([214,40,52],6));
 T.petalY=tile((u,v)=>Math.hypot(u-8,v-8)<2?[150,96,30]:nz([250,214,52],6));
+// birch: white bark with dark scars, paler leaves
+T.birchSide=tile((u,v)=>{const scar=tn(u,v,.25,13)>.68&&hash(Math.floor(v*1.5),31)<.45;if(scar)return nz([46,44,40],5);
+  return nz(mixc([214,210,198],[236,234,226],tn(u,v,.5,14)),5)},.05);
+T.birchTop=tile((u,v)=>{const dx=u-8,dy=v-8;if(Math.max(Math.abs(dx),Math.abs(dy))>7.1)return nz([222,218,206],5);
+  const d=Math.hypot(dx,dy)+tn(u,v,.5,15)*.9;return nz(Math.sin(d*2.4)>.3?[196,176,128]:[226,206,152],5)});
+T.birchLeaves=tile((u,v)=>{const n=tn(u,v,1,16);let c=n>.62?[150,196,86]:n<.3?[72,120,44]:[112,164,66];if(rnd()<.06)c=[56,96,36];return nz(c,9)});
+// cherry blossom, glowstone, mud bricks, prismarine, moss
+T.cherrySide=tile((u,v)=>{const g=Math.sin(u*1.4+tn(u,v,.25,17)*5);if(g>.7)return nz([58,30,34],5);return nz(mixc([92,48,52],[118,64,66],tn(u,v,1,18)),6)},.06);
+T.cherryLeaves=tile((u,v)=>{const n=tn(u,v,1,19);let c=n>.62?[252,196,222]:n<.3?[206,118,160]:[236,160,196];if(rnd()<.06)c=[255,236,246];return nz(c,8)});
+T.glowstone=tile((u,v)=>{const [d1,d2,id]=vor(u,v,5,21);if(d2-d1<.25)return nz([150,104,40],6);return nz(mul([252,214,120],.82+hash(id,4)*.3),10)});
+T.mudBrick=tile((u,v)=>{const row=Math.floor(v/4),off=row%2?4:0;if(v%4<.35||((u+off)%8)<.35)return nz([96,74,58],4);return nz(mixc([140,110,84],[160,128,98],tn(u,v,.5,22)),6)});
+T.prismarine=tile((u,v)=>{let c=mixc([72,150,140],[110,184,170],tn(u,v,.5,23));if(Math.abs(tn(u,v,.25,24)-.5)<.03)c=mul(c,.6);return nz(c,7)});
+T.moss=tile((u,v)=>{const n=tn(u,v,1,25);return nz(n>.6?[104,150,52]:n<.32?[60,98,34]:[82,124,42],9)});
+const freezeT=tntSet([96,176,232],[236,246,255],(u,v)=>{const d=Math.hypot(u-8,v-8),a=Math.atan2(v-8,u-8);if(d<5.2&&Math.abs(Math.sin(a*3))<.16)return [240,250,255];return null});
+const lavaT=tntSet([226,104,24],[60,30,20],(u,v)=>{const d=Math.hypot(u-8,v-8);if(d<5&&tn(u,v,1,26)>.45)return [255,200,60];return null});
+const forestT=tntSet([74,140,52],[122,84,46],(u,v)=>{const d=Math.hypot(u-8,v-8);if(d<4.6)return d<1.4?[120,84,46]:[54,120,40];return null});
+const liftT=tntSet([70,196,200],[40,34,70],(u,v)=>{const dy=v-8,dx=Math.abs(u-8);if(dy>-5&&dy<4&&dx<5-(dy+5)*.5&&dy<0||(dy>=0&&dy<4.5&&dx<1.3))return [236,250,250];return null});
 const atlasData=actx.getImageData(0,0,AW,AH).data;
 
 /* ============================ blocks ============================ */
@@ -218,10 +235,17 @@ const SOFA=def('Sofa',T.fabric,{mod:'furniture'}),COFFEE=def('Coffee table',T.pl
   PLANT=def('Potted plant',T.leaves,{mod:'furniture'}),RUG=def('Rug',T.rug,{mod:'furniture'}),TV=def('TV',T.darkMetal,{mod:'furniture'}),
   FRIDGE=def('Fridge',[T.fridge,T.fridge,T.fridge],{mod:'furniture'}),STOVE=def('Stove',[T.stoveTop,T.stoveSide,T.darkMetal],{mod:'furniture'}),
   COUNTER=def('Kitchen counter',[T.marble,T.cabinet,T.planks],{mod:'furniture'});
+const BIRCH=def('Birch log',[T.birchTop,T.birchSide,T.birchTop]),BLEAVES=def('Birch leaves',T.birchLeaves,{soft:1});
+const CHERRY=def('Cherry log',[T.logTop,T.cherrySide,T.logTop]),CLEAVES=def('Cherry blossom',T.cherryLeaves,{soft:1}),
+  GLOWSTONE=def('Glowstone',T.glowstone,{glow:1}),MUDBRICK=def('Mud bricks',T.mudBrick),PRISMARINE=def('Prismarine',T.prismarine),MOSS=def('Moss block',T.moss);
+// special TNT: Freeze turns the blast zone to ice and snow (and defuses lit TNT), Lava leaves a glowing magma crater,
+// Forest grows trees and flowers instead of blowing anything up, Anti-gravity throws everything high into the sky
+const FREEZE=def('Freeze TNT',freezeT,{tnt:{r:6,fuse:3,freeze:1}}),LAVATNT=def('Lava TNT',lavaT,{tnt:{r:4.5,fuse:3,lava:1}}),
+  FOREST=def('Forest TNT',forestT,{tnt:{r:7,fuse:3,forest:1}}),LIFT=def('Anti-gravity TNT',liftT,{tnt:{r:5,fuse:3,lift:1}});
 const PASS=new Uint8Array(256);PASS[RIFT]=PASS[WATER]=1;// blocks you walk through
 PASS[FLOWER_R]=PASS[FLOWER_Y]=PASS[RUG]=1;
 const LIGHTER=100,LAUNCHER=101,EGG0=110;// spawn eggs: EGG0 + mob type
-const BLASTER=120,ROCKETL=121,CAR=122,JETPACK=123,FIREWORK=124;// mod items
+const BLASTER=120,ROCKETL=121,CAR=122,JETPACK=123,FIREWORK=124,TABLET=125;// mod items
 const SWORD0=130,ARMOR0=140;// swords: stone, iron, diamond; armour: iron, gold, diamond × helmet, chestplate, leggings, boots
 const SWORDS=['Stone','Iron','Diamond'],ARM_MATS=['Iron','Gold','Diamond'],ARM_PARTS=['helmet','chestplate','leggings','boots'];
 const isSword=id=>id>=SWORD0&&id<SWORD0+3,isArmor=id=>id>=ARMOR0&&id<ARMOR0+12,swordDmg=id=>isSword(id)?id-SWORD0+2:1;
@@ -303,6 +327,16 @@ function surfaceColumn(x,z,h,bio){
     world[idx(x,y,z)]=id}
   for(let y=h+1;y<=SEA;y++)world[idx(x,y,z)]=y===SEA&&bio==='snow'?ICE:WATER}
 function tree(x,h,z,bio,gx=x,gz=z){if(bio==='desert'){const t=2+(hash(gx,gz+5)*3|0);for(let y=1;y<=t;y++)wset(x,h+y,z,CACTUS);return}
+  if(bio!=='snow'&&hash(gx-5,gz+9)<.07){// cherry: a short trunk under a wide, flat pink crown
+    const ch=4+(hash(gx,gz)*2|0);
+    for(let dy=-1;dy<=1;dy++)for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){const r=Math.hypot(dx,dz)+(dy>0?1.2:dy<0?.8:0);
+      if(r<=3.2&&!(dx===0&&dz===0&&dy<1)&&!get(x+dx,h+ch+dy,z+dz))wset(x+dx,h+ch+dy,z+dz,CLEAVES)}
+    for(let y=1;y<=ch;y++)wset(x,h+y,z,CHERRY);return}
+  if(bio!=='snow'&&hash(gx+11,gz-7)<.3){// birch: taller and slimmer than oak
+    const bh=5+(hash(gx,gz)*3|0);
+    for(let dy=-2;dy<=1;dy++)for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const r=Math.abs(dx)+Math.abs(dz)+(dy>0?2:dy===-2?1:0);
+      if(r<=(dy>=0?2:3)&&!(Math.abs(dx)===2&&Math.abs(dz)===2)&&!(dx===0&&dz===0&&dy<1)&&!get(x+dx,h+bh+dy,z+dz))wset(x+dx,h+bh+dy,z+dz,BLEAVES)}
+    wset(x,h+bh+2,z,BLEAVES);for(let y=1;y<=bh;y++)wset(x,h+y,z,BIRCH);return}
   const th=4+(hash(gx,gz)*2|0)+(bio==='snow'?1:0);
   for(let dy=-2;dy<=1;dy++)for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const r=Math.abs(dx)+Math.abs(dz)+Math.max(0,dy)+(bio==='snow'&&dy<0?0:0);
     if(r<=3&&!(dx===0&&dz===0&&dy<1)&&!get(x+dx,h+th+dy,z+dz))wset(x+dx,h+th+dy,z+dz,LEAVES)}
@@ -439,10 +473,20 @@ function infShift(dx,dz){const nc=W/CS,dcx=dx/CS,dcz=dz/CS,WD=W*D,inside=(cx,cz)
   for(const c of cars.slice()){c.x-=dx;c.z-=dz;if(c!==driving&&out(c.x,c.z))removeCar(c);else placeCarMesh(c)}
   for(const v of villages){v.x-=dx;v.z-=dz;v.homes=v.homes.map(([a,b])=>[a-dx,b-dz])}
   villages=villages.filter(v=>v.x>-20&&v.z>-20&&v.x<W+20&&v.z<D+20);for(const c of cities){c.x-=dx;c.z-=dz}cities=cities.filter(c=>c.x>-40&&c.z>-40&&c.x<W+40&&c.z<D+40);
-  // short-lived things don't make the trip
-  clearPhysics();fallQ.length=0;while(lit.length)removeLit(lit.length-1);while(flyers.length)removeFlyer(flyers.length-1);clearChips();clearPix();
-  for(const r of rockets)scene.remove(r.g);rockets.length=0;for(const f of fireworks)scene.remove(f.m);fireworks.length=0;for(const h of holes)scene.remove(h.g);holes.length=0;
+  // lit TNT, flying blocks, pixels, smoke and everything else in the air slide with the land, so new land loading never cancels a blast
+  shiftEffects(dx,dz,out);clearPhysics();fallQ.length=0;
   undo=[];lastBoomAct=null;rtDirty=true;syncDeco();infVillagers();if(S.mobs&&mobs.length<24&&Math.random()<.5)naturalMobs(2)}
+function shiftEffects(dx,dz,out){
+  for(let k=lit.length-1;k>=0;k--){const e=lit[k];e.x-=dx;e.z-=dz;if(out(e.x,e.z))removeLit(k);else e.m.position.set(e.x,e.y,e.z)}
+  for(let k=flyers.length-1;k>=0;k--){const f=flyers[k];f.x-=dx;f.z-=dz;if(out(f.x,f.z))removeFlyer(k);else f.m.position.set(f.x,f.y,f.z)}
+  for(let i=0;i<DN;i++)if(dl[i]>0){dp[i*3]-=dx;dp[i*3+2]-=dz}
+  for(let i=0;i<phigh;i++)if(pl[i]>0){const j=i*3;pp[j]-=dx;pp[j+2]-=dz;prest[i]=0;if(out(pp[j],pp[j+2]))pl[i]=0}
+  for(const p of smokes)if(p.on){p.s.position.x-=dx;p.s.position.z-=dz}
+  for(const f of fires)if(f.on){f.m.position.x-=dx;f.m.position.z-=dz}
+  for(const r of rings)if(r.on){r.m.position.x-=dx;r.m.position.z-=dz}
+  for(const r of rockets){r.x-=dx;r.z-=dz;r.g.position.set(r.x,r.y,r.z)}
+  for(const f of fireworks){f.x-=dx;f.z-=dz;f.m.position.set(f.x,f.y,f.z)}
+  for(const h of holes){h.x-=dx;h.z-=dz;h.g.position.set(h.x,h.y,h.z)}}
 // keep the player near the middle of the window: 16 blocks of new land at a time
 // the border: a shimmering wall you can't walk, fly or drive through
 let borderTex=null,borderWalls=[];
@@ -531,7 +575,7 @@ function genExtras(HM,BI){const want=W===128?4:W===256?10:18,hAt=(a,b)=>HM[clamp
     const t=extraType(x,z,hAt,bAt,shash(x*3,z*7));if(!t)continue;buildExtra(t.type,x,z,t.g);n++}}
 function buildExtra(t,x,z,g,gx=x,gz=z){extras.push({x,z,t});const R=(a,b)=>shash(gx*7+a,gz*13+b),ring=(dx,dz)=>Math.hypot(dx,dz);
   const ground=(r,top,mat)=>{for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){const xx=x+dx,zz=z+dz;
-      for(let y=g-1;y>BASE+1;y--){const id=get(xx,y,zz);if(id&&id!==WATER&&id!==LEAVES&&id!==LOG)break;wset(xx,y,zz,mat)}if(top)wset(xx,g,zz,top)}},
+      for(let y=g-1;y>BASE+1;y--){const id=get(xx,y,zz);if(id&&id!==WATER&&id!==LEAVES&&id!==LOG&&id!==BLEAVES&&id!==BIRCH&&id!==CLEAVES&&id!==CHERRY)break;wset(xx,y,zz,mat)}if(top)wset(xx,g,zz,top)}},
     clear=(r,h)=>{for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++)for(let y=g+1;y<=g+h;y++)wset(x+dx,y,z+dz,0)},
     door=(dx,dz,sh)=>{wset(x+dx,g+1,z+dz,DOOR,sh);wset(x+dx,g+2,z+dz,DOORTOP,sh)};
   switch(t){
@@ -694,10 +738,16 @@ const scene=new THREE.Scene();scene.background=new THREE.Color(0x8ec9ff);scene.f
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,600);camera.rotation.order='YXZ';
 const tex=new THREE.CanvasTexture(atlas);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapLinearFilter;
 tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-const opaqueMat=new THREE.MeshBasicMaterial({map:tex,vertexColors:true,alphaTest:.5});
-const glassMat=new THREE.MeshBasicMaterial({map:tex,vertexColors:true,transparent:true,depthWrite:false});
+const opaqueMat=new THREE.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.5});
+const glassMat=new THREE.MeshLambertMaterial({map:tex,vertexColors:true,transparent:true,depthWrite:false});
 const glowMat=new THREE.MeshBasicMaterial({map:tex,vertexColors:true});
-const blockMat=new THREE.MeshBasicMaterial({map:tex,vertexColors:true,alphaTest:.5});
+const blockMat=new THREE.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.5});
+// sunlight: a sky/ground hemisphere fill plus one directional sun (or moon) that casts soft shadows around the player
+const hemi=new THREE.HemisphereLight(0xe4f0ff,0xb3a48f,.7),sunL=new THREE.DirectionalLight(0xfff0d2,.45);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+sunL.shadow.mapSize.set(2048,2048);sunL.shadow.bias=-.0005;sunL.shadow.normalBias=.03;
+{const c=sunL.shadow.camera;c.left=c.bottom=-60;c.right=c.top=60;c.near=1;c.far=420}
+scene.add(hemi,sunL,sunL.target);
 
 // face table: direction, axis, base shade, which tile (0 top,1 side,2 bottom), corners
 const FACES=[
@@ -714,11 +764,12 @@ function occ(x,y,z){const id=get(x,y,z);return id!==0&&!B[id].glass&&shp(x,y,z)=
 const chunks=[];
 for(let cz=0;cz<D/CS;cz++)for(let cx=0;cx<W/CS;cx++){
   const ch={cx,cz,dirty:true,om:new THREE.Mesh(new THREE.BufferGeometry(),opaqueMat),gm:new THREE.Mesh(new THREE.BufferGeometry(),glassMat),lm:new THREE.Mesh(new THREE.BufferGeometry(),glowMat)};
+  ch.om.castShadow=ch.om.receiveShadow=ch.gm.receiveShadow=true;
   scene.add(ch.om,ch.gm,ch.lm);chunks.push(ch)}
 const chunkAt=(cx,cz)=>(cx<0||cz<0||cx>=W/CS||cz>=D/CS)?null:chunks[cz*(W/CS)+cx];
 function setGeo(mesh,A){const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(A.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(A.u,2));
-  g.setAttribute('color',new THREE.Float32BufferAttribute(A.c,3));g.setIndex(A.i);mesh.geometry.dispose();mesh.geometry=g}
+  g.setAttribute('color',new THREE.Float32BufferAttribute(A.c,3));g.setIndex(A.i);g.computeVertexNormals();mesh.geometry.dispose();mesh.geometry=g}
 function buildChunk(ch){
   const nb=()=>({p:[],u:[],c:[],i:[]}),o=nb(),gl=nb(),lm=nb(),x0=ch.cx*CS,z0=ch.cz*CS,ao=[3,3,3,3];
   for(let y=0;y<H;y++)for(let z=z0;z<z0+CS;z++)for(let x=x0;x<x0+CS;x++){
@@ -763,6 +814,13 @@ const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opac
 const clouds=[];for(let i=0;i<18;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(8+hash(i,1)*14,2,6+hash(i,2)*10),cloudMat);
   m.position.set(hash(i,3)*(W+100)-50,FLAT+38+hash(i,4)*5,hash(i,5)*(D+100)-50);scene.add(m);clouds.push(m)}
 for(let i=18;i<(W/128)**2*18;i++){const m=clouds[i%18].clone();m.position.set(hash(i,3)*(W+100)-50,FLAT+38+hash(i,4)*5,hash(i,5)*(D+100)-50);scene.add(m);clouds.push(m)}
+// sky dome: the horizon matches the fog colour, the zenith is a deeper blue (or near black at night)
+const skyDome=new THREE.Mesh(new THREE.SphereGeometry(300,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,
+  uniforms:{hor:{value:new THREE.Color()},zen:{value:new THREE.Color()}},
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 hor,zen;varying vec3 vP;void main(){float h=normalize(vP).y;gl_FragColor=vec4(mix(hor,zen,pow(clamp(h,0.,1.),.55)),1.);}'}));
+skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
+const ZEN_DAY=new THREE.Color(0x3d7ee0),ZEN_NIGHT=new THREE.Color(0x02030b),STORM_C=new THREE.Color();
 const sun=new THREE.Mesh(new THREE.PlaneGeometry(26,26),new THREE.MeshBasicMaterial({color:0xfff3b8,fog:false}));
 const moon=new THREE.Mesh(new THREE.PlaneGeometry(16,16),new THREE.MeshBasicMaterial({color:0xe4ebff,fog:false}));
 scene.add(sun,moon);
@@ -785,8 +843,68 @@ function updateSky(dt){if(S.daycycle)tod=(tod+dt/1200)%1;
   else if(envMode===2){skyC.set(0x1d4f9a);scene.fog.near=1;scene.fog.far=16}
   else{const ff=W>128?170:125;scene.fog.far=inf?Math.min(ff,W/2-8):ff;scene.fog.near=Math.min(50,scene.fog.far*.5)}
   sun.visible=moon.visible=stars.visible=envMode===0;for(const c of clouds)c.visible=envMode===0;
+  if(wk>0&&envMode===0){skyC.lerp(STORM_C.setScalar(.42*light+.08),wk*(weather===2?.75:.55));light*=1-wk*(weather===2?.3:.18);scene.fog.far*=1-wk*.35;scene.fog.near*=1-wk*.5}
   scene.background.copy(skyC);scene.fog.color.copy(skyC);opaqueMat.color.setScalar(light);glassMat.color.setScalar(light);blockMat.color.setScalar(light);pixMat.color.setScalar(light);
-  stars.material.opacity=clamp(-sy*3,0,.9);cloudMat.color.setScalar(.35+light*.65)}
+  stars.material.opacity=clamp(-sy*3,0,.9);cloudMat.color.setScalar(.35+light*.65);
+  skyDome.visible=envMode===0;skyDome.position.copy(camera.position);skyDome.material.uniforms.hor.value.copy(skyC);
+  skyDome.material.uniforms.zen.value.copy(ZEN_NIGHT).lerp(ZEN_DAY,clamp(sy*3+.4,0,1)).lerp(skyC,.25+wk*.6);for(const c of clouds)c.scale.y=1+wk*1.5;
+  // the sun light follows the player; snapping to the shadow texel grid stops shadow edges crawling as you walk
+  const sh=S.shadows&&!S.rt&&envMode===0&&sunPow>.02;sunL.castShadow=!!sh;
+  sunL.intensity=S.rt||envMode!==0?0:.45*sunPow*(1-wk*.85);hemi.intensity=1.15-sunL.intensity;
+  const q=120/2048,fx=Math.round(cx/q)*q,fy=Math.round(cy/q)*q,fz=Math.round(cz/q)*q;
+  sunL.target.position.set(fx,fy,fz);sunL.position.set(fx+sunDir.x*200,fy+sunDir.y*200,fz+sunDir.z*200)}
+
+/* ============================ weather: rain, snow, thunder and lightning ============================ */
+// weather: 0 clear, 1 rain (snow in snowy places), 2 thunderstorm. wk eases in and out so the sky darkens smoothly.
+let weather=0,wk=0,weatherT=240+Math.random()*360,boltT=6,rainSnd=null;
+const RAIN_N=1600,rainPos=new Float32Array(RAIN_N*6),rainFloor=new Float32Array(RAIN_N),rainSpd=new Float32Array(RAIN_N);
+const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
+const rainMat=new THREE.LineBasicMaterial({color:0xaabbd6,transparent:true,opacity:0,depthWrite:false});
+const rainMesh=new THREE.LineSegments(rainGeo,rainMat);rainMesh.frustumCulled=false;rainMesh.visible=false;scene.add(rainMesh);
+const snowPos=new Float32Array(RAIN_N*3),snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
+const snowMesh=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.12,transparent:true,opacity:0,depthWrite:false}));snowMesh.frustumCulled=false;snowMesh.visible=false;scene.add(snowMesh);
+const boltMat=new THREE.LineBasicMaterial({color:0xeef4ff,transparent:true,opacity:0,fog:false});
+const bolt=new THREE.Line(new THREE.BufferGeometry(),boltMat);bolt.frustumCulled=false;scene.add(bolt);let boltLife=0;
+// the highest block a drop at (x,z) would land on, looking down from y0
+function dropFloor(x,y0,z){const bx=Math.floor(x),bz=Math.floor(z);if(bx<0||bz<0||bx>=W||bz>=D)return -50;
+  for(let y=Math.min(H-1,Math.floor(y0));y>0;y--){const id=world[bx+bz*W+y*W*D];if(id&&!PASS[id])return y+1;if(id===WATER)return y+.9}return 0}
+function resetDrop(i,cx,cy,cz,spread){const x=cx+(Math.random()-.5)*spread,z=cz+(Math.random()-.5)*spread,y=cy+8+Math.random()*22;
+  rainFloor[i]=dropFloor(x,cy+30,z);rainSpd[i]=18+Math.random()*8;
+  const j=i*6;rainPos[j]=rainPos[j+3]=x;rainPos[j+2]=rainPos[j+5]=z;rainPos[j+1]=y;rainPos[j+4]=y+.55;
+  snowPos[i*3]=x;snowPos[i*3+1]=y;snowPos[i*3+2]=z}
+function setWeather(w,quiet){weather=w;weatherT=w?120+Math.random()*240:300+Math.random()*500;if(!quiet&&inGame)tip(['The sky clears','It starts to rain','A thunderstorm rolls in'][w])}
+function lightning(){const a=Math.random()*6.283,d=8+Math.random()*44,x=P.x+Math.cos(a)*d,z=P.z+Math.sin(a)*d,bx=Math.floor(x),bz=Math.floor(z);
+  const gy=dropFloor(x,H-1,z);if(gy<=0)return;const top=gy+70,pts=[];let px=x,pz=z;
+  for(let y=top;y>gy;y-=3+Math.random()*3){pts.push(px,y,pz);px+=(Math.random()-.5)*2.4;pz+=(Math.random()-.5)*2.4}pts.push(x,gy,z);
+  bolt.geometry.dispose();bolt.geometry=new THREE.BufferGeometry();bolt.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  boltLife=.35;flashV=Math.min(.9,flashV+.55);fireball(x,gy+.3,z,1.2,.35);for(let i=0;i<6;i++)spawnSmoke(x+(Math.random()-.5)*2,gy+.5,z+(Math.random()-.5)*2,1.4,1.6,.8,.5);
+  const dist=Math.hypot(x-P.x,z-P.z);if(ac){const t0=dist/340;setTimeout(()=>{noise('lowpass',2600,80,.5*Math.max(.25,1-dist/90),2.4);tone('sine',60,25,.25,1.6)},t0*1000)}
+  // lightning sets off TNT near where it lands, and knocks nearby mobs flying
+  if(canEdit())for(let dy=-2;dy<=1;dy++)for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const id=get(bx+dx,gy-1+dy,bz+dz);if(id&&B[id].tnt)ignite(bx+dx,gy-1+dy,bz+dz)}
+  for(const m of mobs){const md=Math.hypot(m.x-x,m.z-z);if(md<3){m.vy=8;m.vx+=(m.x-x)/(md||1)*6;m.vz+=(m.z-z)/(md||1)*6;m.ground=false;m.air=1;m.flee=4;m.hurt=.4}}
+  if(inGame&&dist<3){P.vy=Math.max(P.vy,7);P.vx+=(P.x-x)*3;P.vz+=(P.z-z)*3;P.ground=false}}
+function updateWeather(dt){const on=S.weather&&inGame&&envMode===0&&mode!=='title';
+  if(on&&!room&&(weatherT-=dt)<=0)setWeather(weather?0:Math.random()<.35?2:1);
+  const want=on&&weather?1:0;wk+=(want-wk)*Math.min(1,dt*.4);if(wk<.01&&!want)wk=0;
+  boltLife-=dt;boltMat.opacity=boltLife>0?Math.min(1,boltLife*5)*(Math.random()<.7?1:.3):0;bolt.visible=boltLife>0;
+  if(on&&weather===2&&wk>.6&&(boltT-=dt)<=0){boltT=4+Math.random()*10;lightning()}
+  // rain hiss follows how hard it rains
+  if(ac){if(!rainSnd&&wk>0){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;s.loop=true;f.type='lowpass';f.frequency.value=1600;g.gain.value=0;
+      s.connect(f).connect(g).connect(master);s.start();rainSnd={s,g}}
+    if(rainSnd){rainSnd.g.gain.value=wk*(snowy()?.015:.09);if(wk===0){rainSnd.s.stop();rainSnd=null}}}
+  rainMesh.visible=snowMesh.visible=false;if(wk<=0)return;
+  const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z,sn=snowy(),n=Math.floor(RAIN_N*Math.min(1,wk)*(weather===2?1:.7));
+  if(!updateWeather.init){updateWeather.init=1;for(let i=0;i<RAIN_N;i++)resetDrop(i,cx,cy,cz,48)}
+  for(let i=0;i<RAIN_N;i++){const j=i*6;let y=rainPos[j+1];
+    if(sn){y-=dt*2.2;snowPos[i*3]+=Math.sin(y*1.7+i)*dt*.6}else y-=rainSpd[i]*dt;
+    const fx=rainPos[j]-cx,fz=rainPos[j+2]-cz;
+    if(y<rainFloor[i]||y<cy-20||Math.abs(fx)>26||Math.abs(fz)>26){if(!sn&&y<rainFloor[i]&&rainFloor[i]>cy-12&&Math.random()<.04)spawnChip(rainPos[j],rainFloor[i]+.05,rainPos[j+2],(Math.random()-.5)*.6,1.2,(Math.random()-.5)*.6,.7,.78,.9,.2,.04,9);
+      resetDrop(i,cx,cy,cz,48);continue}
+    rainPos[j+1]=y;rainPos[j+4]=y+.55;snowPos[i*3+1]=y}
+  rainGeo.setDrawRange(0,n*2);snowGeo.setDrawRange(0,n);
+  if(sn){snowMesh.visible=true;snowGeo.attributes.position.needsUpdate=true;snowMesh.material.opacity=.9*wk}
+  else{rainMesh.visible=true;rainGeo.attributes.position.needsUpdate=true;rainMat.opacity=.5*wk;rainMat.color.setScalar(.55+light*.35)}}
+const snowy=()=>biomeAt(Math.floor(P.x)+OX,Math.floor(P.z)+OZ)==='snow'||P.y>BASE+44;
 
 /* ============================ outline ============================ */
 const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),new THREE.LineBasicMaterial({color:0x111111,transparent:true,opacity:.65}));
@@ -796,7 +914,7 @@ ghost.visible=false;scene.add(ghost);
 
 /* ============================ first-person hand ============================ */
 const handScene=new THREE.Scene(),handCam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.01,10);
-const hand=new THREE.Group();handScene.add(hand);
+const hand=new THREE.Group();handScene.add(hand,new THREE.AmbientLight(0xffffff,1));
 const arm=new THREE.Mesh(shadeGeo(new THREE.BoxGeometry(.2,.2,.62)),new THREE.MeshBasicMaterial({color:0xd9a27c,vertexColors:true}));
 arm.position.set(.06,-.16,.36);arm.rotation.x=.35;hand.add(arm);
 const sleeve=new THREE.Mesh(shadeGeo(new THREE.BoxGeometry(.23,.23,.3)),new THREE.MeshBasicMaterial({color:0x2f6fe0,vertexColors:true}));
@@ -1127,8 +1245,37 @@ function debris(cells,x,y,z,r,act,remote){const n=cells.length;if(!n)return;
       if(spawnFlyer(cx,cy,cz,id,sh,ex/l*sp+(Math.random()-.5)*2,Math.max(ey/l,0)*sp*.7+5+Math.random()*7,ez/l*sp+(Math.random()-.5)*2,remote?null:act))continue}
     if(B[id].glass||Math.random()<pc){const a=tileAvg[B[id].t[1]],sp=6+Math.random()*10;
       spawnChip(cx,cy,cz,ex/l*sp+(Math.random()-.5)*4,ey/l*sp+4+Math.random()*5,ez/l*sp+(Math.random()-.5)*4,a[0],a[1],a[2],1.2+Math.random()*1.4,.16+Math.random()*.12,24)}}}
+// Freeze and Forest TNT change blocks instead of destroying them
+function softBlast(x,y,z,id){const T0=B[id].tnt,r=T0.r,ri=Math.ceil(r),fx=Math.floor(x),fy=Math.floor(y),fz=Math.floor(z);chainAct();const act=cur;
+  if(T0.freeze){const ICY={[WATER]:ICE,[GRASS]:SNOW,[DIRT]:SNOW,[LEAVES]:ICE,[BLEAVES]:ICE,[CLEAVES]:ICE,[MAGMA]:OBSIDIAN,[SAND]:SANDSTONE,[MOSS]:SNOW};
+    for(let dy=-ri;dy<=ri;dy++)for(let dz=-ri;dz<=ri;dz++)for(let dx=-ri;dx<=ri;dx++){if(Math.hypot(dx,dy,dz)>r-Math.random())continue;
+      const bx=fx+dx,by=fy+dy,bz=fz+dz,b=get(bx,by,bz),to=ICY[b];if(to)setBlock(bx,by,bz,to,act,b===WATER?0:shp(bx,by,bz))}
+    // lit TNT caught in the cold goes out and drops back as a block
+    for(let k=lit.length-1;k>=0;k--){const e=lit[k];if(e.remote||Math.hypot(e.x-x,e.y-y,e.z-z)>r*1.3)continue;const bx=Math.floor(e.x),by=Math.floor(e.y),bz=Math.floor(e.z);
+      if(inb(bx,by,bz)&&!get(bx,by,bz)&&B[e.id].tnt.fuse>0)setBlock(bx,by,bz,e.id,act);removeLit(k)}
+    for(const m of mobs)if(Math.hypot(m.x-x,m.z-z)<r){m.vx=m.vz=0;m.flee=0;m.frozen=3}}
+  else{// forest: grass spreads, trees and flowers sprout
+    const pick=()=>{const k=Math.random();return k<.2?[CHERRY,CLEAVES]:k<.5?[BIRCH,BLEAVES]:[LOG,LEAVES]};
+    for(let dz=-ri;dz<=ri;dz++)for(let dx=-ri;dx<=ri;dx++){const d=Math.hypot(dx,dz);if(d>r)continue;const bx=fx+dx,bz=fz+dz;
+      let by=Math.min(H-2,fy+ri);while(by>fy-ri&&(!get(bx,by,bz)||PASS[get(bx,by,bz)]||B[get(bx,by,bz)].soft))by--;
+      const top=get(bx,by,bz);if(!top||get(bx,by+1,bz))continue;
+      if(top===DIRT||top===SAND||top===SNOW||top===STONE||top===GRAVEL)setBlock(bx,by,bz,GRASS,act);else if(top!==GRASS)continue;
+      const k=Math.random();
+      if(k<.07&&d>1.5){const [lg,lv]=pick(),th=4+(Math.random()*2|0);
+        for(let ly=-2;ly<=1;ly++)for(let lz=-2;lz<=2;lz++)for(let lx=-2;lx<=2;lx++){if(Math.abs(lx)+Math.abs(lz)+Math.max(0,ly)>3)continue;
+          const tx=bx+lx,ty=by+th+ly,tz=bz+lz;if(inb(tx,ty,tz)&&!get(tx,ty,tz))setBlock(tx,ty,tz,lv,act)}
+        for(let ty=1;ty<=th;ty++)setBlock(bx,by+ty,bz,lg,act)}
+      else if(k<.3)setBlock(bx,by+1,bz,Math.random()<.5?FLOWER_R:FLOWER_Y,act,40)}}
+  if(room)outFx.push(['X',fx2(x),fx2(y),fx2(z),id].join(','));blastFx(x,y,z,id);cur=null}
 // light, sound, smoke and push: shared by local and remote blasts
 function blastFx(x,y,z,id){const T0=B[id].tnt,r=T0.r;
+  if(T0.freeze||T0.forest){const c=T0.freeze?[.8,.93,1]:[.45,.85,.35];
+    for(let i=0;i<60;i++){const a=Math.random()*6.283,b=Math.random()*1.4,s=4+Math.random()*8;spawnChip(x,y,z,Math.cos(a)*Math.cos(b)*s,Math.sin(b)*s+2,Math.sin(a)*Math.cos(b)*s,c[0],c[1],c[2],1+Math.random(),.08+Math.random()*.08,T0.freeze?3:6)}
+    for(let i=0;i<8;i++)spawnSmoke(x+(Math.random()-.5)*r,y+Math.random()*2,z+(Math.random()-.5)*r,r*.7,2+Math.random()*2,.6,T0.freeze?1:.9);
+    ring(x,Math.floor(y)+.05,z,r);flashV=Math.min(.5,flashV+.3);
+    if(ac){if(T0.freeze){noise('highpass',6000,1500,.25,1.1);tone('sine',1400,500,.08,.9)}else{tone('triangle',330,660,.08,.5);tone('sine',495,990,.06,.7);noise('bandpass',900,2400,.08,.6)}}return}
+  if(T0.lift){const px=P.x-x,pz=P.z-z;if(inGame&&Math.hypot(px,P.y-y,pz)<r*2.2){P.vy=Math.max(P.vy,16);P.ground=false;if(P.fly)P.fly=false}
+    for(const m of mobs)if(Math.hypot(m.x-x,m.y-y,m.z-z)<r*2){m.vy=14;m.ground=false;m.air=1}}
   for(let i=0;i<24;i++){const a=Math.random()*6.283,b=Math.random()*1.5,s=8+Math.random()*12;
     spawnChip(x,y,z,Math.cos(a)*Math.cos(b)*s,Math.sin(b)*s+2,Math.sin(a)*Math.cos(b)*s,1,.45+Math.random()*.4,.08,.5+Math.random()*.6,.07+Math.random()*.06,9)}
   for(let i=0;i<5+r*1.5;i++)spawnSmoke(x+(Math.random()-.5)*r*.9,y+(Math.random()-.2)*r*.5,z+(Math.random()-.5)*r*.9,r*.8+Math.random()*r*.6,2.6+Math.random()*2.4,.7+Math.random()*1.2,.28+Math.random()*.3);
@@ -1140,6 +1287,7 @@ function blastFx(x,y,z,id){const T0=B[id].tnt,r=T0.r;
   if(inGame&&pd<r*2.2){const f=(1-pd/(r*2.2))*r*4.5;P.vx+=px/pd*f;P.vy+=py/pd*f+f*.5;P.vz+=pz/pd*f;if(P.fly&&f>4)P.fly=false}
   if(S.shake&&mode!=='title')shake=Math.min(T0.nuke?3:1.6,shake+r/(1+pd/8)*.35);flashV=Math.min(T0.nuke?1:.7,flashV+r/(6+pd*.6));boomSound(r,pd)}
 function explode(x,y,z,id){const T0=B[id].tnt,r=T0.r,ri=Math.ceil(r+1),fx=Math.floor(x),fy=Math.floor(y),fz=Math.floor(z);
+  if(T0.freeze||T0.forest){softBlast(x,y,z,id);return}
   chainAct();const act=cur,cells=[];
   const take=(bx,by,bz,d)=>{if(!inb(bx,by,bz))return;const i=idx(bx,by,bz),bid=world[i];if(!bid||B[bid].hard)return;if(bid===WATER){setBlock(bx,by,bz,0);return}const sh=shapes[i];setBlock(bx,by,bz,0);
     if(B[bid].tnt){const l=d||1;spawnLit(bx+.5,by+.5,bz+.5,bid,.35+Math.random()*.6,(bx+.5-x)/l*7,5+Math.random()*4,(bz+.5-z)/l*7,act,12)}
@@ -1149,7 +1297,11 @@ function explode(x,y,z,id){const T0=B[id].tnt,r=T0.r,ri=Math.ceil(r+1),fx=Math.f
   if(T0.drill)for(let by=fy-1;by>Math.max(0,fy-26);by--)for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){if(dx*dx+dz*dz>5.5)continue;take(fx+dx,by,fz+dz,Math.hypot(dx,by-fy,dz))}
   blasted+=cells.length;
   if(room)outFx.push(['X',fx2(x),fx2(y),fx2(z),id].join(','));
-  debris(cells,x,y,z,r,act,false);
+  if(T0.lift){// everything goes up, slowly spinning, then rains back down
+    let n=0;for(const [bx,by,bz,bid,sh] of cells){if(!B[bid].glass&&n<120&&spawnFlyer(bx+.5,by+.5,bz+.5,bid,sh,(bx+.5-x)*.6+(Math.random()-.5),14+Math.random()*12,(bz+.5-z)*.6+(Math.random()-.5),act)){n++;continue}
+      chipsOf(bx+.5,by+.5,bz+.5,bid,3,2,6)}}
+  else debris(cells,x,y,z,r,act,false);
+  if(T0.lava)for(const [bx,by,bz] of cells){const below=get(bx,by-1,bz);if(below&&!B[below].tnt&&!B[below].hard&&!PASS[below]&&!get(bx,by,bz)&&Math.random()<.55)setBlock(bx,by-1,bz,MAGMA,act)}
   if(T0.cluster)for(let i=0;i<8;i++){const a=i/8*Math.PI*2;spawnLit(x,y+.6,z,TNT,1.1+Math.random()*.9,Math.cos(a)*(5+Math.random()*4),10+Math.random()*5,Math.sin(a)*(5+Math.random()*4),act,10)}
   for(const e of lit){const ex=e.x-x,ey=e.y-y,ez=e.z-z,d=Math.hypot(ex,ey,ez);if(d<.01||d>r*2)continue;
     const f=(1-d/(r*2))*r*3;e.vx+=ex/d*f;e.vy+=ey/d*f+f*.4;e.vz+=ez/d*f;e.sx+=(Math.random()-.5)*f;e.sz+=(Math.random()-.5)*f;if(d<r&&!e.remote)e.fuse=Math.min(e.fuse,.3+Math.random()*.5)}
@@ -1334,6 +1486,7 @@ function animModel(b,dt,hs,airborne,t){b.phase+=dt*hs*5;const L=MOBS[b.t].legs,s
 function updateMobs(dt,t){updateGhosts(dt);for(const m of mobs.slice()){const T_=MOBS[m.t],w=T_.w,h=T_.h,sol=(x,y,z)=>boxSolid(x-w,y,z-w,x+w,y+h,z+w,true);
   m.timer-=dt;if(m.flee>0)m.flee-=dt;if(m.hurt>0)m.hurt-=dt;
   m.rush=0;if(m.t===4)villagerTick(m,dt);else if(m.t===5)guardTick(m,dt);else if(m.t===6)wraithTick(m,dt);
+  if(m.frozen>0){m.frozen-=dt;m.walk=false;m.flee=0;m.rush=0;m.timer=Math.max(m.timer,.2)}// iced by Freeze TNT
   if(m.timer<=0&&m.ground&&!m.air){if(m.flee<=0){m.walk=Math.random()<.6;m.ty=Math.random()*6.283;if(m.hx!=null&&Math.hypot(m.hx-m.x,m.hz-m.z)>8){m.walk=true;m.ty=Math.atan2(-(m.hx-m.x),-(m.hz-m.z))}}m.timer=m.walk?2+Math.random()*4:1.5+Math.random()*3}
   if(m.ground&&!m.air){if(m.walk||m.flee>0){const sp=T_.speed*(m.flee>0?2.2:m.rush?1.6:1);m.yaw+=wrapA(m.ty-m.yaw)*Math.min(1,dt*5);
       const tx=-Math.sin(m.yaw)*sp,tz=-Math.cos(m.yaw)*sp,k=Math.min(1,dt*8);m.vx+=(tx-m.vx)*k;m.vz+=(tz-m.vz)*k;if(T_.hop)m.vy=5.2}
@@ -1470,7 +1623,7 @@ function drawHotbar(){const hb=$('#hotbar');hb.textContent='';
   m.classList.toggle('hide',!placeMode);setHeld(slots[sel],isBlock(slots[sel])?[0,1,3][placeMode]:0)}
 function select(i){sel=(i+9)%9;drawHotbar();tip(itemName(slots[sel]))}
 let tipTimer;function tip(s){const t=$('#tip');t.textContent=s;t.style.opacity=1;clearTimeout(tipTimer);tipTimer=setTimeout(()=>t.style.opacity=0,1900)}
-const ALL=[LIGHTER,LAUNCHER,BLASTER,ROCKETL,CAR,JETPACK,FIREWORK,SWORD0,SWORD0+1,SWORD0+2,...ARM_PARTS.flatMap((_,p)=>[0,1,2].map(m=>ARMOR0+m*4+p)),...MOBS.map((m,i)=>EGG0+i),...B.map((b,i)=>i).filter(i=>i&&!B[i].noPick)];
+const ALL=[LIGHTER,LAUNCHER,BLASTER,ROCKETL,CAR,JETPACK,FIREWORK,TABLET,SWORD0,SWORD0+1,SWORD0+2,...ARM_PARTS.flatMap((_,p)=>[0,1,2].map(m=>ARMOR0+m*4+p)),...MOBS.map((m,i)=>EGG0+i),...B.map((b,i)=>i).filter(i=>i&&!B[i].noPick)];
 function buildPalette(){const grid=$('#grid');grid.textContent='';
   for(const id of ALL){if(!itemOn(id))continue;const b=el('button');b.dataset.id=id;const im=new Image();im.src=icon(id);im.alt='';b.append(im,el('span',null,itemName(id)));grid.append(b)}
   const sh=$('#shapes');sh.textContent='';SHAPE_NAMES.forEach((n,i)=>{const b=el('button','sbtn'+(i===placeMode?' on':''),n);b.onclick=()=>{setShape(i);buildPalette()};sh.append(b)})}
@@ -1486,8 +1639,9 @@ const MODS=[
   {id:'blackhole',name:'Black Hole TNT',items:[BHOLE],desc:'A TNT that opens a black hole. It swallows blocks, animals and pixels for four seconds, then blows up.'},
   {id:'villagers',name:'Villagers Mod',items:[EGG0+4],desc:'Adds the villager spawn egg. Villages come from Create World → Structures. Villagers wander, chat and talk out loud (text to speech). Hit one and it will ask you why. Right click a villager to talk.'},
   {id:'fireworks',name:'Fireworks Mod',items:[FIREWORK],desc:'Click to launch fireworks. Every one bursts in its own colours.'},
+  {id:'blueprints',name:'Blueprint Tablet Mod',items:[TABLET],desc:'A tablet full of ready-made builds: cottages, castles, towers, a rocket, a giant TNT and more, plus random builds that are different every time. Click with the tablet to open it, flick through the builds in 3D, rotate one, then right click to put it down. Z undoes it.'},
   {id:'furniture',name:'Furniture Mod',items:[SOFA,COFFEE,FLAMP,PLANT,RUG,TV,FRIDGE,STOVE,COUNTER],desc:'Sofas and TVs that turn to face you, coffee tables, glowing floor lamps, potted plants, rugs, fridges, stoves and kitchen counters.'}];
-const MOD_ITEMS={[BLASTER]:['Pixel blaster','guns'],[ROCKETL]:['Rocket launcher','guns'],[CAR]:['Car','cars'],[JETPACK]:['Jetpack','jetpack'],[FIREWORK]:['Firework','fireworks']};
+const MOD_ITEMS={[BLASTER]:['Pixel blaster','guns'],[ROCKETL]:['Rocket launcher','guns'],[CAR]:['Car','cars'],[JETPACK]:['Jetpack','jetpack'],[FIREWORK]:['Firework','fireworks'],[TABLET]:['Blueprint tablet','blueprints']};
 S.mods=S.mods&&typeof S.mods==='object'?{...S.mods}:{};
 const modOn=id=>S.mods[id]===true;// every mod starts switched off
 const modOf=id=>MOD_ITEMS[id]?MOD_ITEMS[id][1]:id===EGG0+4?'villagers':isBlock(id)&&B[id].mod||null;
@@ -1497,6 +1651,7 @@ function drawModIcon(id,x){const R=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(a,b,w,
   else if(id===ROCKETL){R('#4b5a3a',3,18,38,12);R('#2e3826',9,29,8,12);R('#d62c28',38,15,8,18);R('#cfd6dd',30,20,4,8)}
   else if(id===CAR){R('#e2322b',3,22,42,12);R('#9fd0f0',14,13,19,10);R('#e2322b',12,11,23,3);R('#1b1b1f',7,31,11,11);R('#1b1b1f',30,31,11,11);R('#b8bcc6',10,34,5,5);R('#b8bcc6',33,34,5,5);R('#fff3a0',41,24,4,4)}
   else if(id===JETPACK){R('#7a8290',11,6,11,30);R('#7a8290',26,6,11,30);R('#3a3f4c',19,10,10,20);R('#ffb02e',12,36,9,7);R('#ffb02e',27,36,9,7);R('#ff5a1e',14,42,5,5);R('#ff5a1e',29,42,5,5)}
+  else if(id===TABLET){R('#1c1f26',8,4,32,40);R('#5fb8ff',11,8,26,30);R('#f4c84a',16,22,8,10);R('#c0503a',15,18,10,4);R('#7fd46a',26,26,8,6);R('#3a3f4c',22,40,4,2)}
   else if(id===FIREWORK){R('#d62c28',19,13,11,22);R('#ffd23f',19,19,11,4);x.fillStyle='#2f6fe0';x.beginPath();x.moveTo(17,13);x.lineTo(24.5,2);x.lineTo(32,13);x.fill();R('#8a6a3c',23,35,3,12)}}
 function modModel(id){const g=new THREE.Group();
   const bx=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(shadeGeo(new THREE.BoxGeometry(w,h,d)),new THREE.MeshBasicMaterial({color:c,vertexColors:true}));m.position.set(x,y,z);g.add(m);return m};
@@ -1504,6 +1659,7 @@ function modModel(id){const g=new THREE.Group();
   else if(id===ROCKETL){bx(.13,.13,.62,'#4b5a3a',0,.02,-.1);bx(.135,.135,.08,'#d62c28',0,.02,-.39);bx(.06,.14,.07,'#2e3826',0,-.11,.08)}
   else if(id===CAR){const c=carModel(0);c.g.scale.setScalar(.12);c.g.rotation.y=.6;g.add(c.g)}
   else if(id===JETPACK){bx(.1,.24,.1,'#7a8290',-.06,0,0);bx(.1,.24,.1,'#7a8290',.06,0,0);bx(.07,.16,.06,'#3a3f4c',0,0,.05);bx(.08,.05,.08,'#ffb02e',-.06,-.14,0);bx(.08,.05,.08,'#ffb02e',.06,-.14,0)}
+  else if(id===TABLET){bx(.26,.34,.02,'#1c1f26',0,.02,0);bx(.22,.28,.005,'#5fb8ff',0,.025,-.011).material.color.set('#7cc6ff');g.rotation.x=-.5}
   else if(id===FIREWORK){bx(.06,.2,.06,'#d62c28',0,0,0);bx(.065,.04,.065,'#ffd23f',0,.04,0);bx(.015,.18,.015,'#8a6a3c',0,-.19,0);
     const cone=new THREE.Mesh(new THREE.ConeGeometry(.045,.08,8),new THREE.MeshBasicMaterial({color:'#2f6fe0'}));cone.position.y=.14;g.add(cone)}
   return g}
@@ -1788,7 +1944,7 @@ function rebuildRemote(id){const r=remotes.get(id);if(!r)return;disposeAvatar(r.
   r.av=makeAvatar(r.name,id,decSkin(r.sk),scene,e&&e.canvas);r.av.g.visible=r.vis}
 
 /* ============================ menus ============================ */
-const OVERLAYS=['title','sp','mp','settings','help','pause','inv','contest','skin','mods','createW','packs'];
+const OVERLAYS=['title','sp','mp','settings','help','pause','inv','contest','skin','mods','createW','packs','tablet'];
 let locked=false,dragMode=false,lockGrace=0;const cvs=renderer.domElement;
 function show(id){for(const o of OVERLAYS)$('#'+o).classList.toggle('hide',o!==id);screen=id;
   const playing=!id;mode=playing?'play':inGame?'paused':'title';
@@ -1866,9 +2022,9 @@ const SET=[['Explosions'],
   ['shake','toggle','Screen shake'],
   ['Physics'],['physics','toggle','Buildings collapse','Blocks with nothing holding them up fall down in one piece and crash.'],['water','toggle','Water flows','Water pours down and spreads into holes next to it.'],
   ['Controls'],['sens','range','Mouse sensitivity',[.2,3,.05]],['invert','toggle','Invert mouse Y'],['autojump','toggle','Auto-jump','Walk into a block and you hop up automatically.'],
-  ['Video'],['rt','select','Ray tracing',[[0,'Off'],[1,'On: shadows, occlusion and glow'],[2,'On, high quality (needs a strong GPU)']]],['fov','range','Field of view',[55,110,1]],['bob','toggle','View bobbing'],['hand','toggle','Show hand'],
+  ['Video'],['shadows','toggle','Sun shadows','Blocks, trees and buildings cast soft shadows from the sun and moon.'],['rt','select','Ray tracing',[[0,'Off'],[1,'On: shadows, occlusion and glow'],[2,'On, high quality (needs a strong GPU)']]],['fov','range','Field of view',[55,110,1]],['bob','toggle','View bobbing'],['hand','toggle','Show hand'],
   ['resScale','range','Resolution scale',[.5,2,.25]],['fog','select','Render distance',[[0,'Short'],[1,'Normal'],[2,'Far'],[3,'Maximum']]],['bright','range','Brightness',[.5,1.5,.05]],['clouds','toggle','Clouds'],
-  ['World'],['worldSize','select','World size',[[128,'Normal (128 × 128)'],[256,'Big (256 × 256)'],[384,'Huge (384 × 384, needs a strong computer)']]],['mobs','toggle','Animals roam new worlds','Boars, ducks, fluffs and mosslings. Spawn eggs in the palette always work.'],['voices','toggle','Villager voices','Villagers talk out loud with your browser’s text to speech.'],['daycycle','toggle','Day and night cycle'],['time','range','Time of day',[0,1,.01]],
+  ['World'],['weather','toggle','Weather','Rain, snow in snowy places, and thunderstorms whose lightning can set off TNT. /weather changes it.'],['worldSize','select','World size',[[128,'Normal (128 × 128)'],[256,'Big (256 × 256)'],[384,'Huge (384 × 384, needs a strong computer)']]],['mobs','toggle','Animals roam new worlds','Boars, ducks, fluffs and mosslings. Spawn eggs in the palette always work.'],['voices','toggle','Villager voices','Villagers talk out loud with your browser’s text to speech.'],['daycycle','toggle','Day and night cycle'],['time','range','Time of day',[0,1,.01]],
   ['Sound'],['volume','range','Volume',[0,1,.01]],
   ['Player'],['name','text','Nickname','Shown above your head in multiplayer when you are not signed in with PIXLECT.']];
 function renderSettings(){const box=$('#setList');box.textContent='';
@@ -1919,7 +2075,7 @@ let skR=null,skScene,skCam,skAv=null,skYaw=.5,skPaint=0,skDrag=null;
 function skinChanged(){saveSkin();applySkinToHand();if(selfAv){disposeAvatar(selfAv);selfAv=null}
   if(skAv){disposeAvatar(skAv);skAv=null}drawFaceGrid();drawPal()}
 function renderSkin(){if(!skR){const c=$('#skPrev');skR=new THREE.WebGLRenderer({canvas:c,antialias:true,alpha:true});skR.setPixelRatio(Math.min(devicePixelRatio,2));
-    skScene=new THREE.Scene();skCam=new THREE.PerspectiveCamera(32,c.width/c.height,.1,20);skCam.position.set(0,1.05,4.2);skCam.lookAt(0,.95,0);
+    skScene=new THREE.Scene();skScene.add(new THREE.AmbientLight(0xffffff,1));skCam=new THREE.PerspectiveCamera(32,c.width/c.height,.1,20);skCam.position.set(0,1.05,4.2);skCam.lookAt(0,.95,0);
     c.addEventListener('pointerdown',e=>{skDrag=e.clientX;c.setPointerCapture(e.pointerId)});
     c.addEventListener('pointermove',e=>{if(skDrag!=null){skYaw+=(e.clientX-skDrag)*.012;skDrag=e.clientX}});
     c.addEventListener('pointerup',()=>{skDrag=null})}
@@ -1945,7 +2101,7 @@ $('#skReset').onclick=()=>{SK={...SKIN_DEF};skinChanged();renderSkin()};
 applySkinToHand();
 
 /* ============================ input ============================ */
-const keys={};let lastSpace=0,photoMode=false;
+const keys={};let lastSpace=0,photoMode=false;const REACH=6;
 addEventListener('keydown',e=>{
   if(e.target.matches&&e.target.matches('input,select,textarea')){
     if(e.target.id==='chatIn'){if(e.code==='Enter'){sendChat(e.target.value);e.target.value='';closeChat()}else if(e.code==='Escape')closeChat();return}
@@ -1954,6 +2110,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Tab'){$('#plist').classList.toggle('hide',!(room&&mode==='play'));renderPlayerList($('#plistBody'));return}
   if(e.code.startsWith('Digit')&&(mode==='play'||screen==='inv')){const n=+e.code.slice(5);if(n>=1)select(n-1);return}
   if(screen==='inv'){if(e.code==='KeyE'||e.code==='Escape')resume();return}
+  if(screen==='tablet'){if(e.code==='Escape'||e.code==='KeyE')resume();else if(e.code==='ArrowLeft')bpStep(-1);else if(e.code==='ArrowRight')bpStep(1);return}
   if(screen&&screen!=='title'&&screen!=='pause'&&e.code==='Escape'){back();return}
   if(screen==='pause'&&e.code==='Enter'&&document.activeElement===document.body){resume();return}
   if(mode!=='play')return;
@@ -1966,6 +2123,7 @@ addEventListener('keydown',e=>{
     case 'KeyH':if(visiting){goHome()}break;
     case 'Escape':if(dragMode)show('pause');break;
     case 'KeyQ':if(driving){exitCar();tip('Out of the car')}else{const c=nearestCar(3.2);if(c)enterCar(c);else tip('Walk up to a car and press Q to get in')}break;
+    case 'KeyW':{const t=now();if(t-lastW<.3)sprintW=true;lastW=t;break}// double-tap W to sprint
     case 'Space':{if(driving||slots[sel]===JETPACK)break;const t=now();if(t-lastSpace<.3){P.fly=!P.fly;P.vy=0;tip(P.fly?'Flying':'Walking');lastSpace=0}else lastSpace=t;break}
     case 'KeyF':{const h=raycast(60);swing();if(!h||!ignite(h.x,h.y,h.z))tip('Aim at a TNT block to light it');break}
     case 'KeyT':if(canEdit())rain();break;
@@ -2015,6 +2173,7 @@ function act(btn,repeat){const h=target,item=slots[sel];swing();
   if(item===BLASTER){if(btn!==1)fireBlaster();return}
   if(item===ROCKETL){if(btn!==1)fireRocket();return}
   if(item===FIREWORK){if(btn!==1)useFirework(h);return}
+  if(item===TABLET){if(repeat)return;if(btn===2&&bpPick&&h)placeBlueprint(h);else if(btn!==1)openTablet();return}
   if(item===JETPACK){if(!repeat)tip('Hold Space to fly with the jetpack');return}
   if(item===CAR){if(repeat)return;const ch=rayCar(5);
     if(btn===0&&ch&&(!h||ch.t<h.t)){removeCar(ch.c);sfx.brk();tip('Car picked up');return}
@@ -2446,6 +2605,142 @@ void main(){vec4 col=texture2D(tColor,vUv);if(texture2D(tDepth,vUv).x>=1.){gl_Fr
   return {ok:true,soft:false,gpu,render}})();
 const RT_OFF=()=>RT.soft?'Ray tracing needs a graphics card. This computer draws 3D without one, so it stays off.':'Ray tracing needs WebGL 2, which this browser does not have.';
 
+/* ============================ Blueprint Tablet Mod ============================ */
+// Each blueprint writes blocks with put(x,y,z,id,shape) around x=0,z=0 from y=0 up; id 0 carves air (so rooms come out hollow).
+// r() is a seeded random, so the random builds change every time you press Random but stay the same while you look at them.
+const BP_LIST=[
+  ['Cottage','A cosy plank cottage with a log frame, glass windows, a brick roof and a lantern by the door.',(put,r)=>{const w=3,d=4,wall=[PLANKS,PLANKS,MUDBRICK,STONEBRICK][r()*4|0];
+    for(let x=-w;x<=w;x++)for(let z=-d;z<=d;z++){put(x,0,z,COBBLE);for(let y=1;y<=4;y++){const edge=Math.abs(x)===w||Math.abs(z)===d,corner=Math.abs(x)===w&&Math.abs(z)===d;
+      put(x,y,z,!edge?0:corner?LOG:(y===2||y===3)&&(x===0||z===0||Math.abs(z)===2)&&!(z===-d&&x===0)?GLASS:wall)}}
+    put(0,1,-d,0);put(0,2,-d,0);put(1,2,-d-1,LANTERN,39);
+    for(let k=0;k<=w+1;k++)for(let z=-d-1;z<=d+1;z++){const y=5+k;if(k<w+1){put(-w-1+k,y,z,BRICK);put(w+1-k,y,z,BRICK)}else put(0,y,z,BRICK,1)}
+    for(let k=1;k<w;k++)for(let x=-w+k;x<=w-k;x++){put(x,5+k,-d,wall);put(x,5+k,d,wall)}
+    put(2,1,2,BED,15);put(-2,1,2,TABLE,16);put(-2,1,-2,SHELF)}],
+  ['Watchtower','A tall cobblestone tower with a ladder-free spiral of slabs, battlements and a beacon on top.',(put,r)=>{const h=12+(r()*4|0);
+    for(let y=0;y<=h;y++)for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++){const edge=Math.abs(x)===2||Math.abs(z)===2;put(x,y,z,edge?(y%4===2&&(x===0||z===0)?GLASS:y<3?MOSSY:COBBLE):y===0?COBBLE:0)}
+    const sp=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]];for(let y=1;y<h;y++){const [x,z]=sp[y%8];put(x,y,z,STONEBRICK,1)}
+    put(0,1,-2,0);put(0,2,-2,0);
+    for(let x=-3;x<=3;x++)for(let z=-3;z<=3;z++){put(x,h+1,z,STONEBRICK);if((Math.abs(x)===3||Math.abs(z)===3)&&(x+z)%2===0)put(x,h+2,z,STONEBRICK)}
+    put(0,h+2,0,GLOWSTONE)}],
+  ['Castle','A stone castle: four corner towers, battlements, a gate and a courtyard.',(put)=>{const R=8;
+    for(let x=-R;x<=R;x++)for(let z=-R;z<=R;z++){put(x,0,z,STONEBRICK);const edge=Math.abs(x)===R||Math.abs(z)===R;
+      for(let y=1;y<=6;y++)put(x,y,z,edge?(y===4&&(x%3===0||z%3===0)?GLASS:STONEBRICK):0);if(edge&&(x+z)%2===0)put(x,7,z,STONEBRICK)}
+    for(const [cx,cz] of [[-R,-R],[R,-R],[-R,R],[R,R]])for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++){if(Math.hypot(x,z)>2.4)continue;
+      for(let y=0;y<=10;y++)put(cx+x,y,cz+z,Math.hypot(x,z)>1.4?(y>8?BRICK:STONEBRICK):y===0?STONEBRICK:0);if(Math.hypot(x,z)>1.4&&(x+z)%2===0)put(cx+x,11,cz+z,BRICK)}
+    for(let y=1;y<=4;y++)for(let x=-1;x<=1;x++)put(x,y,-R,0);put(-2,3,-R-1,LANTERN,39);put(2,3,-R-1,LANTERN,39);
+    for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)put(x,1,z,x===0&&z===0?WATER:STONEBRICK)}],
+  ['Pyramid','A stepped sandstone pyramid with a gold cap.',(put)=>{const R=8;
+    for(let y=0;y<=R;y++){const k=R-y;for(let x=-k;x<=k;x++)for(let z=-k;z<=k;z++)put(x,y,z,y===R?GOLD:Math.abs(x)===k||Math.abs(z)===k?SANDSTONE:0)}
+    for(let y=1;y<=2;y++)for(let z=-8;z<=-5;z++)put(0,y,z,0);put(0,1,0,GOLD);put(1,1,0,LANTERN,39);put(-1,1,0,LANTERN,39)}],
+  ['Modern house','A white two-storey house with glass walls and a flat roof terrace.',(put,r)=>{const acc=CONCRETE[[1,2,4,5,6][r()*5|0]];
+    for(let x=-5;x<=5;x++)for(let z=-4;z<=4;z++){put(x,0,z,QUARTZ);for(let y=1;y<=8;y++){const edge=Math.abs(x)===5||Math.abs(z)===4;
+      put(x,y,z,y===4||y===8?QUARTZ:!edge?0:(Math.abs(x)===5&&Math.abs(z)===4)?QUARTZ:z===-4||x===5?GLASS:CONCRETE[0])}}
+    for(let x=-5;x<=5;x++)for(let z=-4;z<=4;z++)if(Math.abs(x)===5||Math.abs(z)===4)put(x,9,z,GLASS);
+    for(let x=-1;x<=0;x++)for(let y=1;y<=2;y++)put(x,y,-4,0);for(let z=-3;z<=3;z++)put(-5,4,z,acc);
+    put(3,1,2,SOFA,27);put(3,1,1,SOFA,27);put(1,1,1,COFFEE,31);put(-3,1,3,FLAMP,32);put(-3,5,2,BED,15);put(4,9,3,PLANT,33)}],
+  ['Lighthouse','A red-and-white striped lighthouse with a glowing lamp room.',(put)=>{const h=16;
+    for(let y=0;y<=h;y++)for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++){const d=Math.hypot(x,z);if(d>2.3)continue;put(x,y,z,d>1.5?(((y/3)|0)%2?CONCRETE[1]:CONCRETE[0]):y===0?COBBLE:0)}
+    for(let x=-3;x<=3;x++)for(let z=-3;z<=3;z++)if(Math.hypot(x,z)<3.3)put(x,h+1,z,STONEBRICK);
+    for(let y=h+2;y<=h+4;y++)for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++){const d=Math.hypot(x,z);if(d>2.3)continue;put(x,y,z,d>1.5?GLASS:x===0&&z===0?LAMP:0)}
+    for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)if(Math.hypot(x,z)<2.3)put(x,h+5,z,CONCRETE[1]);put(0,h+6,0,CONCRETE[1],1);put(0,1,-2,0);put(0,2,-2,0)}],
+  ['Fountain','A round stone fountain with water, flowers and lanterns.',(put)=>{
+    for(let x=-5;x<=5;x++)for(let z=-5;z<=5;z++){const d=Math.hypot(x,z);if(d>5.4)continue;put(x,0,z,STONEBRICK);
+      if(d>3.6&&d<=4.6)put(x,1,z,STONEBRICK,1);else if(d<=3.6)put(x,1,z,WATER);else if((x+z)%3===0)put(x,1,z,(x*z)%2?FLOWER_R:FLOWER_Y,40)}
+    for(let y=1;y<=3;y++)put(0,y,0,QUARTZ);put(0,4,0,WATER);for(const [x,z] of [[5,0],[-5,0],[0,5],[0,-5]])put(x,1,z,LANTERN,39)}],
+  ['Treehouse','A big oak tree with a plank house up in the branches.',(put)=>{
+    for(let y=0;y<=11;y++)put(0,y,0,LOG);for(let x=-3;x<=3;x++)for(let z=-3;z<=3;z++){put(x,6,z,PLANKS);const edge=Math.abs(x)===3||Math.abs(z)===3;
+      if(edge){put(x,7,z,(x+z)%2?PLANKS:GLASS);put(x,8,z,PLANKS)}else for(let y=7;y<=8;y++)if(x||z)put(x,y,z,0)}
+    for(let x=-3;x<=3;x++)for(let z=-3;z<=3;z++)put(x,9,z,PLANKS,1);put(0,7,-3,0);
+    for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)for(let y=10;y<=13;y++)if(Math.hypot(x,z,(y-11.5)*1.3)<4.6&&!(x===0&&z===0&&y<12))put(x,y,z,LEAVES);
+    for(let y=1;y<=5;y++)put(0,y,-1,PLANKS,1);put(1,7,1,LANTERN,39)}],
+  ['Bridge','A long plank bridge with log rails and lanterns. Point it across a gap.',(put)=>{
+    for(let z=-9;z<=9;z++){for(let x=-2;x<=2;x++)put(x,0,z,PLANKS);put(-2,1,z,z%3===0?LOG:PLANKS,z%3===0?0:1);put(2,1,z,z%3===0?LOG:PLANKS,z%3===0?0:1);
+      if(z%6===0){put(-2,2,z,LANTERN,39);put(2,2,z,LANTERN,39)}}},true],
+  ['Rocket','A rocket on its launch pad, ready for lift-off.',(put)=>{
+    for(let x=-3;x<=3;x++)for(let z=-3;z<=3;z++)put(x,0,z,CONCRETE[7]);
+    for(let y=1;y<=13;y++)for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){const c=x!==0||z!==0;put(x,y,z,!c?0:y>=11?CONCRETE[1]:y===8&&(x===0||z===0)?GLASS:QUARTZ)}
+    put(0,14,0,CONCRETE[1]);put(0,15,0,CONCRETE[1],1);
+    for(const [x,z] of [[2,0],[-2,0],[0,2],[0,-2]])for(let y=1;y<=3;y++)put(x,y,z,CONCRETE[1]);put(0,1,0,MAGMA)}],
+  ['Giant TNT','A 5 × 5 × 5 cube of TNT with a fuse on top. Light it and run.',(put)=>{
+    for(let y=0;y<5;y++)for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)put(x,y,z,TNT);put(0,5,0,MEGA)}],
+  ['Igloo','A snow dome with an ice floor, a bed and a lantern.',(put)=>{
+    for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)for(let y=0;y<=4;y++){const d=Math.hypot(x,y*1.1,z);if(d<=4.4){put(x,y,z,y===0?ICE:d>3.4?SNOW:0)}}
+    put(0,1,-4,0);put(0,2,-4,0);put(0,1,-5,SNOW);put(1,1,2,BED,15);put(-1,1,2,LANTERN,39)}],
+  ['Pixel heart','A giant red pixel-art heart.',(put)=>{const rows=['0110110','1111111','1111111','0111110','0011100','0001000'];
+    rows.forEach((row,i)=>[...row].forEach((c,x)=>{if(c==='1')put(x-3,rows.length-1-i,0,CONCRETE[1])}));
+    put(-2,4,0,CONCRETE[0])}],
+  ['Random house','A house with a random size, materials and roof — different every time you press Random.',(put,r)=>{
+    const w=2+(r()*4|0),d=3+(r()*4|0),h=3+(r()*3|0),M=[PLANKS,COBBLE,BRICK,STONEBRICK,MUDBRICK,QUARTZ,SANDSTONE,PRISMARINE,...CONCRETE],wall=M[r()*M.length|0],
+      roofM=[BRICK,PLANKS,STONEBRICK,CONCRETE[1],CONCRETE[5],CONCRETE[7],PRISMARINE][r()*7|0],frame=[LOG,BIRCH,CHERRY,STONEBRICK,QUARTZ][r()*5|0],flat=r()<.3;
+    for(let x=-w;x<=w;x++)for(let z=-d;z<=d;z++){put(x,0,z,COBBLE);for(let y=1;y<=h;y++){const edge=Math.abs(x)===w||Math.abs(z)===d,corner=Math.abs(x)===w&&Math.abs(z)===d;
+      put(x,y,z,!edge?0:corner?frame:y===2&&(x+z)%2===0?GLASS:wall)}}
+    put(0,1,-d,0);put(0,2,-d,0);
+    if(flat){for(let x=-w-1;x<=w+1;x++)for(let z=-d-1;z<=d+1;z++)put(x,h+1,z,roofM,(Math.abs(x)===w+1||Math.abs(z)===d+1)?1:0)}
+    else for(let k=0;k<=w+1;k++)for(let z=-d-1;z<=d+1;z++){const y=h+1+k;if(k<w+1){put(-w-1+k,y,z,roofM);put(w+1-k,y,z,roofM)}else put(0,y,z,roofM,1);
+      if(k>0&&k<w&&(z===-d||z===d))for(let x=-w+k;x<=w-k;x++)put(x,y,z,wall)}
+    if(r()<.6)put(1-w,1,d-1,BED,15);if(r()<.6)put(w-1,1,d-1,TABLE,16);put(1,2,-d-1,LANTERN,39)}],
+  ['Random tower','A tower with random height, width, materials and top.',(put,r)=>{
+    const rad=1.6+r()*2,h=8+(r()*14|0),M=[COBBLE,STONEBRICK,BRICK,QUARTZ,SANDSTONE,PRISMARINE,OBSIDIAN,...CONCRETE],wall=M[r()*M.length|0],band=M[r()*M.length|0],ri=Math.ceil(rad),cap=[GLOWSTONE,GOLD,LAMP,CONCRETE[1]][r()*4|0];
+    for(let y=0;y<=h;y++)for(let x=-ri;x<=ri;x++)for(let z=-ri;z<=ri;z++){const dd=Math.hypot(x,z);if(dd>rad+.3)continue;put(x,y,z,dd>rad-.8?(y%5===4?band:y%5===2&&(x===0||z===0)?GLASS:wall):y===0?wall:0)}
+    for(let k=0;k<=ri+1;k++)for(let x=-ri;x<=ri;x++)for(let z=-ri;z<=ri;z++)if(Math.hypot(x,z)<=rad+.3-k)put(x,h+1+k,z,band);put(0,h+ri+3,0,cap);put(0,1,-ri,0);put(0,2,-ri,0)}]];
+let bpIdx=0,bpSeed=1,bpRot=0,bpPick=null,bpCache=null;
+// run a blueprint into a list of [x,y,z,id,shape], rotated by rot quarter turns
+function bpBlocks(i,seed,rot){const out=new Map(),r=seeded(seed);BP_LIST[i][2]((x,y,z,id,sh=0)=>{for(let k=0;k<rot;k++)[x,z]=[-z,x];
+    if(sh>=27&&sh<=30)for(let k=0;k<rot;k++)sh=27+[2,3,1,0][sh-27];// sofas turn with the build
+    out.set(x+','+y+','+z,[x,y,z,id,sh])},r);return [...out.values()]}
+function bpCurrent(){const k=bpIdx+'_'+bpSeed+'_'+bpRot;if(!bpCache||bpCache.k!==k)bpCache={k,list:bpBlocks(bpIdx,bpSeed,bpRot)};return bpCache.list}
+// draw a build in 3D (isometric) on a 2D canvas, textured straight from the block atlas
+function drawBlueprint(cv,list){const g=cv.getContext('2d'),Wc=cv.width,Hc=cv.height;g.setTransform(1,0,0,1,0,0);
+  const grd=g.createLinearGradient(0,0,0,Hc);grd.addColorStop(0,'#bfe3ff');grd.addColorStop(1,'#eaf6ff');g.fillStyle=grd;g.fillRect(0,0,Wc,Hc);
+  const solid=list.filter(b=>b[3]);if(!solid.length)return;const has=new Set(solid.map(b=>b[0]+','+b[1]+','+b[2]));
+  const c30=Math.cos(Math.PI/6),s30=.5;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const [x,y,z] of solid)for(const [a,b,cc] of [[0,0,0],[1,0,1],[1,1,0],[0,1,1],[1,0,0],[0,0,1],[0,1,0],[1,1,1]]){const sx=(x+a-z-cc)*c30,sy=(x+a+z+cc)*s30-(y+b);
+    x0=Math.min(x0,sx);x1=Math.max(x1,sx);y0=Math.min(y0,sy);y1=Math.max(y1,sy)}
+  const sc=Math.min((Wc-30)/(x1-x0),(Hc-30)/(y1-y0),40),ox=Wc/2-(x0+x1)/2*sc,oy=Hc/2-(y0+y1)/2*sc;
+  const Pt=(x,y,z)=>[ox+(x-z)*c30*sc,oy+((x+z)*s30-y)*sc];
+  // ground shadow
+  g.fillStyle='rgba(40,70,40,.18)';for(const [x,y,z] of solid)if(y===0){const p=Pt(x,0,z),q=Pt(x+1,0,z),w2=Pt(x,0,z+1),e=Pt(x+1,0,z+1);g.beginPath();g.moveTo(...p);g.lineTo(...q);g.lineTo(...e);g.lineTo(...w2);g.fill()}
+  solid.sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2])||a[1]-b[1]);
+  const face=(tl,o,ux,uy,vx,vy,shade,alpha)=>{const tc=tl%COLS,tr=tl/COLS|0;g.setTransform(ux/TS,uy/TS,vx/TS,vy/TS,o[0],o[1]);g.globalAlpha=alpha;
+    g.drawImage(atlas,tc*TS,tr*TS,TS,TS,0,0,TS+.6,TS+.6);if(shade<1){g.fillStyle=`rgba(0,0,0,${1-shade})`;g.fillRect(0,0,TS+.6,TS+.6)}g.globalAlpha=1;g.setTransform(1,0,0,1,0,0)};
+  for(const [x,y,z,id,sh] of solid){const b=B[id];if(!b)continue;const bb=SB[sh]||SB[0],full=!sh,al=b.glass?.55:1,gl=b.glow?1:0;
+    const X0=x+bb[0],X1=x+bb[3],Y0=y+bb[1],Y1=y+bb[4],Z0=z+bb[2],Z1=z+bb[5];
+    const ux=[(X1-X0)*c30*sc,(X1-X0)*s30*sc],vz=[-(Z1-Z0)*c30*sc,(Z1-Z0)*s30*sc],hy=(Y1-Y0)*sc;
+    if(!full||!has.has(x+','+(y+1)+','+z))face(b.t[0],Pt(X0,Y1,Z0),ux[0],ux[1],vz[0],vz[1],1,al);
+    if(!full||!has.has((x+1)+','+y+','+z))face(b.t[1],Pt(X1,Y1,Z0),vz[0],vz[1],0,hy,gl?1:.8,al);
+    if(!full||!has.has(x+','+y+','+(z+1)))face(b.t[1],Pt(X0,Y1,Z1),ux[0],ux[1],0,hy,gl?1:.62,al)}}
+function renderTablet(){const [name,desc]=BP_LIST[bpIdx],list=bpCurrent(),n=list.filter(b=>b[3]).length;
+  drawBlueprint($('#tabCv'),list);$('#tabName').textContent=name;$('#tabDesc').textContent=desc;
+  $('#tabMeta').textContent=`${bpIdx+1} / ${BP_LIST.length} · ${n.toLocaleString()} blocks · turned ${bpRot*90}°`;
+  for(const b of $('#tabList').children)b.classList.toggle('on',+b.dataset.i===bpIdx)}
+function bpStep(d){bpIdx=(bpIdx+d+BP_LIST.length)%BP_LIST.length;renderTablet();sfx.click()}
+function openTablet(){const box=$('#tabList');if(!box.children.length)BP_LIST.forEach((bp,i)=>{const b=el('button','tabItem',bp[0]);b.dataset.i=i;b.onclick=()=>{bpIdx=i;renderTablet();sfx.click()};box.append(b)});
+  show('tablet');renderTablet();tone('sine',660,990,.04,.12)}
+$('#tabPrev').onclick=()=>bpStep(-1);$('#tabNext').onclick=()=>bpStep(1);
+$('#tabRotL').onclick=()=>{bpRot=(bpRot+3)%4;renderTablet();sfx.click()};$('#tabRotR').onclick=()=>{bpRot=(bpRot+1)%4;renderTablet();sfx.click()};
+$('#tabRand').onclick=()=>{const rnd=BP_LIST.map((b,i)=>i).filter(i=>BP_LIST[i][0].startsWith('Random'));
+  bpIdx=Math.random()<.6?rnd[Math.random()*rnd.length|0]:Math.random()*BP_LIST.length|0;bpSeed=1+Math.floor(Math.random()*1e9);bpRot=Math.random()*4|0;renderTablet();sfx.click()};
+$('#tabPlace').onclick=()=>{bpPick={i:bpIdx,seed:bpSeed,rot:bpRot,list:bpCurrent()};resume();tip(BP_LIST[bpIdx][0]+': right click where it should stand. Click (left) to open the tablet again.')};
+$('#tabClose').onclick=()=>resume();
+// the see-through preview of the chosen build where it will land
+const BP_MAX=6000,bpGhost=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x7fd4ff,transparent:true,opacity:.22,depthWrite:false}),BP_MAX);
+bpGhost.count=0;bpGhost.visible=false;bpGhost.frustumCulled=false;scene.add(bpGhost);let bpGhostKey=null;
+function bpAnchor(h){return [h.x+h.nx,h.y+h.ny,h.z+h.nz]}
+function updateBpGhost(){const on=bpPick&&inGame&&mode==='play'&&slots[sel]===TABLET&&target&&itemOn(TABLET);bpGhost.visible=!!on;if(!on)return;
+  if(bpGhostKey!==bpPick){bpGhostKey=bpPick;const m=new THREE.Matrix4();let n=0;
+    for(const [x,y,z,id] of bpPick.list){if(!id||n>=BP_MAX)continue;m.makeTranslation(x+.5,y+.5,z+.5);bpGhost.setMatrixAt(n++,m)}bpGhost.count=n;bpGhost.instanceMatrix.needsUpdate=true}
+  const [ax,ay,az]=bpAnchor(target);bpGhost.position.set(ax,ay,az)}
+function placeBlueprint(h){if(!canEdit())return;const [ax,ay,az]=bpAnchor(h),bp=BP_LIST[bpPick.i];begin();let n=0;
+  const tall=new Map();
+  for(const [x,y,z,id,sh] of bpPick.list){const wx=ax+x,wy=ay+y,wz=az+z;if(!inb(wx,wy,wz)||wy<1)continue;const old=get(wx,wy,wz);if(old&&B[old].unbreakable)continue;
+    setBlock(wx,wy,wz,id,cur,id?sh:0);if(id){n++;if(y===0)tall.set(wx+','+wz,[wx,wy,wz,id])}}
+  // foundations: fill down to the ground under the bottom layer (not for bridges)
+  if(!bp[3])for(const [wx,wy,wz,id] of tall.values()){const f=B[id].glass||B[id].tnt||B[id].glow||PASS[id]?COBBLE:id;
+    for(let y=wy-1,k=0;y>0&&k<16;y--,k++){const b=get(wx,y,wz);if(b&&!PASS[b]&&!B[b].soft)break;setBlock(wx,y,wz,f,cur)}}
+  end();sfx.place();noise('bandpass',500,2000,.12,.4);
+  for(let k=0;k<30;k++)spawnSmoke(ax+(Math.random()-.5)*10,ay+Math.random()*4,az+(Math.random()-.5)*10,1.4,1.2,.8,1);
+  tip(`Built a ${bp[0].toLowerCase()} (${n.toLocaleString()} blocks). Z undoes it.`)}
+
 /* ============================ knockback and armour ============================ */
 // there are no lives: wraiths and angry guards only shove you around. Armour is for looks (on you and on armour stands).
 P.armor=[0,0,0,0];const ARM_COL=['#d6d8de','#f2c43a','#5fe0dc'];
@@ -2493,7 +2788,7 @@ function runCommand(line){const a=line.slice(1).trim().split(/\s+/),c=(a.shift()
   const num=(v,base)=>v==null?NaN:v[0]==='~'?base+(v.length>1?+v.slice(1):0):+v;
   switch(c){
     case 'help':case '?':say('Commands: /tp x y z · /time day|noon|night|midnight|0-24000 · /give item · /seed · /pos · '+
-      '/fill x1 y1 z1 x2 y2 z2 block · /locate [structure] · /summon mob [count] · /kill [mobs] · /spawnpoint · /fly · /armor off · /clear. ~ means where you are.');break;
+      '/fill x1 y1 z1 x2 y2 z2 block · /locate [structure] · /weather clear|rain|thunder · /lightning · /summon mob [count] · /kill [mobs] · /spawnpoint · /fly · /armor off · /clear. ~ means where you are.');break;
     case 'pos':say(`You are at ${Math.floor(P.x)+OX} ${Math.floor(P.y)} ${Math.floor(P.z)+OZ}`);break;
     case 'seed':say('Seed: '+(wseed||'0 (the classic world)'));break;
     case 'tp':case 'teleport':{let gx=num(a[0],P.x+OX),gy=num(a[1],P.y),gz=num(a[2],P.z+OZ);if(![gx,gy,gz].every(Number.isFinite)){say('Usage: /tp x y z');break}
@@ -2527,6 +2822,9 @@ function runCommand(line){const a=line.slice(1).trim().split(/\s+/),c=(a.shift()
       const want=(a[0]||'').toLowerCase(),best={};for(const f of found){if(want&&!f[0].startsWith(want))continue;const d=Math.hypot(f[1]-px,f[3]-pz);if(!best[f[0]]||d<best[f[0]].d)best[f[0]]={d,f}}
       const ks=Object.keys(best);if(!ks.length){say(want?'No '+want+' nearby':'Nothing nearby');break}
       say('Nearest: '+ks.map(k=>`${k} at ${best[k].f[1]} ${best[k].f[3]} (${Math.round(best[k].d)} blocks)`).join(' · ')+' · /tp there with /tp x ~ z');break}
+    case 'weather':{const v=(a[0]||'').toLowerCase(),w={clear:0,sun:0,rain:1,snow:1,thunder:2,storm:2}[v];
+      if(w==null){say('Usage: /weather clear|rain|thunder. Now: '+['clear','rain','thunder'][weather]);break}if(!S.weather){S.weather=true;saveS()}setWeather(w,true);if(w)wk=Math.max(wk,.5);say('Weather: '+v);break}
+    case 'lightning':case 'bolt':lightning();break;
     case 'clear':$('#chatlog').textContent='';break;
     default:say(`Unknown command /${c}. Type /help for the list.`)}}
 
@@ -2535,8 +2833,11 @@ let slowN=0,carCamYaw=0,target=null,last=performance.now(),hudT=0,t0=0,demoT=2,d
 function updatePlayer(dt){const ctl=mode==='play';if(driving){bobAmp=0;return}
   if(ctl){if(keys.ArrowLeft)P.yaw+=2*dt;if(keys.ArrowRight)P.yaw-=2*dt;if(keys.ArrowUp)P.pitch=Math.min(1.55,P.pitch+1.5*dt);if(keys.ArrowDown)P.pitch=Math.max(-1.55,P.pitch-1.5*dt)}
   let mx=ctl?(keys.KeyD?1:0)-(keys.KeyA?1:0):0,mz=ctl?(keys.KeyS?1:0)-(keys.KeyW?1:0):0;const l=Math.hypot(mx,mz)||1;mx/=l;mz/=l;
-  const sprint=ctl&&(keys.ControlLeft||keys.ControlRight)&&mz<0;
-  const sp=(P.fly?13:5.4)*(sprint?1.6:1),sn=Math.sin(P.yaw),cs=Math.cos(P.yaw),tx=(mx*cs+mz*sn)*sp,tz=(-mx*sn+mz*cs)*sp;
+  // Shift on foot sneaks: slow, crouched, and you will not walk off an edge
+  const sneak=ctl&&!P.fly&&!!(keys.ShiftLeft||keys.ShiftRight);if(mz>=0)sprintW=false;
+  const sprint=ctl&&!sneak&&(keys.ControlLeft||keys.ControlRight||sprintW)&&mz<0;P.sprint=sprint;
+  crouch+=((sneak?1:0)-crouch)*Math.min(1,dt*12);
+  const sp=(P.fly?13:5.4)*(sprint?1.6:1)*(sneak?.32:1),sn=Math.sin(P.yaw),cs=Math.cos(P.yaw),tx=(mx*cs+mz*sn)*sp,tz=(-mx*sn+mz*cs)*sp;
   const a=(P.ground||P.fly)?14:2.2;P.vx+=(tx-P.vx)*Math.min(1,a*dt);P.vz+=(tz-P.vz)*Math.min(1,a*dt);
   if(P.fly){const ty=ctl?((keys.Space?1:0)-(keys.ShiftLeft||keys.ShiftRight?1:0))*sp:0;P.vy+=(ty-P.vy)*Math.min(1,10*dt)}
   else if(get(Math.floor(P.x),Math.floor(P.y+.4),Math.floor(P.z))===WATER){// swimming
@@ -2546,22 +2847,31 @@ function updatePlayer(dt){const ctl=mode==='play';if(driving){bobAmp=0;return}
   let n=0;while(collides(P.x,P.y,P.z)&&n++<64)P.y+=1;
   const fallV=P.vy,wasGround=P.ground,canStep=P.ground&&!P.fly;
   const steps=Math.ceil(Math.max(Math.abs(P.vx),Math.abs(P.vy),Math.abs(P.vz))*dt/.3)||1,h=dt/steps;P.ground=false;
+  const edge=(x,z)=>sneak&&canStep&&!boxSolid(x-.3,P.y-.6,z-.3,x+.3,P.y-.01,z+.3,false);// sneaking stops you at the edge
   const stepUp=()=>{if(canStep&&!collides(P.x,P.y+.5,P.z)){P.y+=.5;stepY-=.5;return true}
     if(S.autojump&&canStep&&!collides(P.x,P.y+1.05,P.z)&&!collides(P.x,P.y+1.75,P.z)){P.vy=8.6}return false};
   for(let s=0;s<steps;s++){
-    P.x+=P.vx*h;if(collides(P.x,P.y,P.z)&&!stepUp()){P.x-=P.vx*h;P.vx=0}
+    P.x+=P.vx*h;if(edge(P.x,P.z)||collides(P.x,P.y,P.z)&&!stepUp()){P.x-=P.vx*h;P.vx=0}
     P.y+=P.vy*h;if(collides(P.x,P.y,P.z)){P.y-=P.vy*h;if(P.vy<0){P.ground=true;if(P.fly&&ctl&&keys.ShiftLeft)P.fly=false}P.vy=0}
-    P.z+=P.vz*h;if(collides(P.x,P.y,P.z)&&!stepUp()){P.z-=P.vz*h;P.vz=0}}
+    P.z+=P.vz*h;if(edge(P.x,P.z)||collides(P.x,P.y,P.z)&&!stepUp()){P.z-=P.vz*h;P.vz=0}}
   if(P.ground&&!wasGround&&fallV<-8){landDip=Math.min(.3,(-fallV-8)*.025+.06);sfx.land();
     for(let k=0;k<8;k++)spawnSmoke(P.x+(Math.random()-.5)*1.2,P.y+.15,P.z+(Math.random()-.5)*1.2,.7,.8,.3,.9)}
   if(P.y<-30)respawn();
   riftT-=dt;if(riftT<=0&&inRift())riftJump();
   const hs=Math.hypot(P.vx,P.vz),walking=P.ground&&!P.fly&&hs>.6;
-  bobAmp+=((walking&&S.bob?Math.min(1,hs/5.4):0)-bobAmp)*Math.min(1,dt*8);if(walking)bobPhase+=hs*dt*1.9;
+  bobAmp+=((walking&&S.bob?Math.min(1,hs/5.4):0)-bobAmp)*Math.min(1,dt*8);
+  if(walking){const before=Math.floor(bobPhase/Math.PI);bobPhase+=hs*dt*1.9;if(Math.floor(bobPhase/Math.PI)!==before)footstep(hs)}
   landDip*=Math.pow(.003,dt);stepY*=Math.pow(.00002,dt);
   if(ctl&&held>=0&&locked&&held!==1&&slots[sel]!==LAUNCHER&&slots[sel]!==CAR){holdT-=dt;if(holdT<=0){act(held,true);holdT={[BLASTER]:.08,[ROCKETL]:.7,[FIREWORK]:.3}[slots[sel]]||.16}}}
 // rift portals: step into one to cross between the overworld and the Underworld
-let riftT=0;
+let riftT=0,crouch=0,sprintW=false,lastW=0;
+// footsteps sound like the block you walk on
+function footstep(hs){const id=get(Math.floor(P.x),Math.floor(P.y-.2),Math.floor(P.z));if(!id||!ac)return;const v=Math.min(1,hs/5.4)*(crouch>.5?.4:1),b=B[id];
+  if(id===GRASS||b.soft||id===HAY)noise('bandpass',1100+Math.random()*300,500,.05*v,.11);
+  else if(id===SAND||id===GRAVEL||id===SNOW)noise('highpass',2400+Math.random()*500,1200,.045*v,.14);
+  else if(id===PLANKS||id===LOG||id===BIRCH||b.door||id===TABLE||id===SHELF){tone('triangle',150+Math.random()*30,90,.05*v,.07);noise('lowpass',700,300,.03*v,.06)}
+  else if(b.glass)tone('sine',1800+Math.random()*300,1500,.02*v,.05);
+  else{noise('bandpass',2000+Math.random()*400,900,.05*v,.07);tone('square',110,80,.012*v,.04)}}
 function inRift(){for(let y=Math.floor(P.y);y<=Math.floor(P.y+1.7);y++)for(let z=Math.floor(P.z-.35);z<=Math.floor(P.z+.35);z++)for(let x=Math.floor(P.x-.35);x<=Math.floor(P.x+.35);x++)if(get(x,y,z)===RIFT)return true;return false}
 function riftJump(){riftT=2.5;const down=P.y>=BASE,x0=Math.floor(P.x),z0=Math.floor(P.z)+3;let x=x0,z=clamp(z0,1,D-2),y;
   if(down){y=BASE-3;while(y>2&&!(get(x,y-1,z)&&!PASS[get(x,y-1,z)]&&!get(x,y,z)&&!get(x,y+1,z)))y--;
@@ -2592,26 +2902,27 @@ function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000,dt=Math.m
   if(mode==='title'||!inGame){t0+=dt;const a=t0*.045;camera.position.set(C+Math.cos(a)*42,FLAT+17+Math.sin(t0*.3)*2,C+Math.sin(a)*42);camera.lookAt(C,FLAT+3,C);
     if(Math.abs(camera.fov-70)>.05){camera.fov=70;camera.updateProjectionMatrix()}target=null}
   else{const cp=Math.cos(P.pitch);LOOK.set(-Math.sin(P.yaw)*cp,Math.sin(P.pitch),-Math.cos(P.yaw)*cp);
-    const bx=Math.cos(bobPhase)*.04*bobAmp;EYE.set(P.x+Math.cos(P.yaw)*bx,P.y+1.62+Math.abs(Math.sin(bobPhase))*.07*bobAmp-landDip+stepY,P.z-Math.sin(P.yaw)*bx);
+    const bx=Math.cos(bobPhase)*.04*bobAmp;EYE.set(P.x+Math.cos(P.yaw)*bx,P.y+1.62-crouch*.28+Math.abs(Math.sin(bobPhase))*.07*bobAmp-landDip+stepY,P.z-Math.sin(P.yaw)*bx);
     if(driving){const c=driving;carCamYaw+=wrapA(c.yaw+camOff-carCamYaw)*Math.min(1,dt*4);_d.set(Math.sin(carCamYaw),.38,Math.cos(carCamYaw)).normalize();
       const o=new THREE.Vector3(c.x,c.y+1.6,c.z),hh=raycast(7,o,_d),dist=hh?Math.max(1.5,hh.t-.3):7;
       camera.position.copy(o).addScaledVector(_d,dist);camera.lookAt(c.x,c.y+1.2,c.z);camera.rotation.z=0}
     else if(view===0){camera.position.copy(EYE);camera.rotation.set(P.pitch,P.yaw,Math.cos(bobPhase)*.006*bobAmp)}
     else{const s=view===1?-1:1;_d.copy(LOOK).multiplyScalar(s);const h=raycast(4.5,EYE,_d),dist=h?Math.max(.4,h.t-.3):4.5;
       camera.position.copy(EYE).addScaledVector(_d,dist);if(view===1)camera.rotation.set(P.pitch,P.yaw,0);else camera.rotation.set(-P.pitch,P.yaw+Math.PI,0)}
-    const fov=S.fov+(P.fly||keys.ControlLeft?Math.min(10,Math.hypot(P.vx,P.vz)*.6):0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*6);camera.updateProjectionMatrix()}
-    target=driving?null:raycast(9)}
+    const fov=S.fov+(P.fly||P.sprint?Math.min(10,Math.hypot(P.vx,P.vz)*.6):0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*6);camera.updateProjectionMatrix()}
+    target=driving?null:raycast(REACH)}
   if(inGame&&(view>0||driving)){if(!selfAv)selfAv=makeAvatar(myName(),'self',SK,scene,SKI);selfAv.g.visible=true;dressAvatar(selfAv,P.armor);selfAv.g.position.set(P.x,P.y+stepY,P.z);selfAv.g.rotation.y=P.yaw;
     setAvatarHeld(selfAv,slots[sel]);if(swingT<.05)selfAv.swT=0;animAvatar(selfAv,dt,P.ground?Math.hypot(P.vx,P.vz):0,P.pitch,P.fly);if(selfAv.tag)selfAv.tag.visible=false;
     if(driving){selfAv.legL.rotation.x=selfAv.legR.rotation.x=-1.45}}
   else if(selfAv)selfAv.g.visible=false;
-  updateSky(sim?dt:0);
+  updateSky(sim?dt:0);updateWeather(sim?dt:0);
   if(target&&mode==='play'){const it=slots[sel],tool=it===LIGHTER||it===LAUNCHER,s=tool?1:brush*2+1,bb=SB[shp(target.x,target.y,target.z)];
     outline.visible=true;outline.scale.set((bb[3]-bb[0])*s+.01,(bb[4]-bb[1])*s+.01,(bb[5]-bb[2])*s+.01);
     outline.position.set(target.x+(bb[0]+bb[3])/2,target.y+(bb[1]+bb[4])/2,target.z+(bb[2]+bb[5])/2);
     if(isBlock(it)&&placeMode&&!brush){const sh=placeShape(target),b2=SB[sh];ghost.visible=true;ghost.scale.set(b2[3]-b2[0],b2[4]-b2[1],b2[5]-b2[2]);
       ghost.position.set(target.x+target.nx+(b2[0]+b2[3])/2,target.y+target.ny+(b2[1]+b2[4])/2,target.z+target.nz+(b2[2]+b2[5])/2)}else ghost.visible=false}
   else{outline.visible=false;ghost.visible=false}
+  updateBpGhost();
   if(shake>.001&&inGame){camera.position.x+=(Math.random()-.5)*shake*.5;camera.position.y+=(Math.random()-.5)*shake*.5;camera.position.z+=(Math.random()-.5)*shake*.5;camera.rotation.z+=(Math.random()-.5)*shake*.03}
   shake*=Math.pow(.015,dt);flashV=Math.max(0,flashV-dt*1.8);$('#flash').style.opacity=flashV;
   if(room){if((room.flushT-=dt)<=0){room.flushT=.2;flushNet()}if(inGame)sendState(T1)}
@@ -2634,7 +2945,7 @@ show(new URLSearchParams(location.search).get('room')?'mp':'title');
 requestAnimationFrame(frame);
 window.__build={P,S,world,shapes,get:get,get inf(){return inf},get OX(){return OX},get OZ(){return OZ},infStore,infEdited,infShift,infChunk,infJump,chunks,BORDER,FAR,useFrame,useStand,flushNet,runCommand,deco,get wseed(){return wseed},get cities(){return cities},get extras(){return extras},buildExtra,SOFA,TV,FLOWER_R,FLOWER_Y,LANTERN,PUMPKIN,HAY,RUG,FRAME,STAND,SWORD0,ARMOR0,DOOR,DOORTOP,BED,TABLE,CHAIR,SHELF,CABINET,get city(){return city},get villages(){return villages},explode,lit,remotes,get room(){return room},get mode(){return mode},get phigh(){return phigh},startGame,joinRoom,show,setBlock,idx,TNT,NUKE,MEGA,DRILL,SAND,GRAVEL,OBSIDIAN,mobs,spawnMob,flyers,get SK(){return SK},puppets,get target(){return target},
   BHOLE,BLASTER,ROCKETL,CAR,JETPACK,FIREWORK,cars,carPuppets,rockets,holes,fireworks,spawnCar,enterCar,exitCar,get driving(){return driving},get slots(){return slots},
-  select,fireBlaster,keys,get SKI(){return SKI},skinImgs,act,spawnLit,
+  select,fireBlaster,keys,updatePlayer,BIRCH,BLEAVES,CHERRY,CLEAVES,GLOWSTONE,FREEZE,LAVATNT,FOREST,LIFT,MAGMA,ICE,SNOW,setWeather,lightning,TABLET,openTablet,placeBlueprint,BP_LIST,get bpPick(){return bpPick},get weather(){return weather},get wk(){return wk},get SKI(){return SKI},skinImgs,act,spawnLit,
   mods:{list:userMods,activate:activateMod,deactivate:deactivateMod,save:saveUserMods,active:activeMods}};
 }
 
