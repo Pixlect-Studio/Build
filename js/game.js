@@ -34,7 +34,7 @@ const outSets=new Map();let outFx=[];
 const remotes=new Map();
 
 /* ============================ 64px texture atlas ============================ */
-const TS=64,COLS=16,ROWS=8,AW=TS*COLS,AH=TS*ROWS;
+const TS=64,COLS=16,ROWS=16,AW=TS*COLS,AH=TS*ROWS;
 const atlas=document.createElement('canvas');atlas.width=AW;atlas.height=AH;
 const actx=atlas.getContext('2d',{willReadFrequently:true});
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -161,6 +161,29 @@ const ARM_SHAPES=[(u,v)=>v>=4&&v<12&&u>=3&&u<13&&!(v>=8&&u>=5&&u<11)&&!((u<4||u>
 T.armor=[];for(const c of [[206,208,216],[242,196,58],[92,224,218]])for(let k=0;k<4;k++){const f=ARM_SHAPES[k];
   T.armor.push(tile((u,v)=>{if(!f(u,v))return [0,0,0,0];const e=!f(u-.6,v)||!f(u+.6,v)||!f(u,v-.6)||!f(u,v+.6);return e?mul(c,.55):nz(mul(c,1.05-v*.02),4)}))}
 T.frame=tile((u,v)=>{const d=Math.min(u,v,16-u,16-v);if(d<2)return [0,0,0,0];if(d<3.4)return nz(mixc([150,104,60],[120,82,46],(u+v)%2>1?1:0),5);return nz([132,96,64],5)});
+// Furniture Mod and new blocks
+T.fabric=tile((u,v)=>{if(u%8<.35||v%8<.35)return nz([58,84,128],3);const w=(Math.floor(u*2)+Math.floor(v*2))%2;return nz(w?[78,108,156]:[72,100,148],4)},.05);
+T.screen=tile((u,v,X,Y)=>{if(X<4||Y<4||X>59||Y>59)return nz([24,24,28],3);const d=u-v*.6;if(d>2&&d<4.5)return [70,90,130];return nz(mixc([18,30,64],[30,52,110],v/16),3)});
+T.darkMetal=tile((u,v)=>nz(mixc([36,36,42],[54,54,62],tn(u,v,.5,71)),4),.06);
+T.fridge=tile((u,v,X,Y)=>{if(X<2||Y<2||X>61||Y>61)return nz([190,196,204],3);if(Math.abs(v-6)<.25)return [150,156,166];if(u>12.4&&u<13.3&&(v<5||v>7&&v<12))return [160,166,176];return nz([236,240,244],3)});
+T.stoveTop=tile((u,v)=>{for(const [a,b] of [[4.5,4.5],[11.5,4.5],[4.5,11.5],[11.5,11.5]]){const d=Math.hypot(u-a,v-b);if(d<3&&d>2.2||d<1)return [90,90,96];if(d<3)return [30,30,34]}return nz([46,46,52],3)});
+T.stoveSide=tile((u,v,X,Y)=>{if(v<3)return nz([60,60,66],3);if(u>3&&u<13&&v>5.5&&v<13){if(u<3.6||u>12.4||v<6.1||v>12.4)return [120,120,128];return nz([28,26,30],3)}return nz([228,230,234],3)});
+T.marble=tile((u,v)=>{const n=Math.abs(tn(u,v,.25,72)-.5);if(n<.03)return nz([150,150,160],3);return nz(mixc([226,226,230],[246,246,250],tn(u,v,.5,73)),3)},.05);
+T.rug=tile((u,v)=>{const d=Math.min(u,v,16-u,16-v);if(d<1)return nz([120,30,30],3);if(d<2)return nz([220,176,70],3);const a=Math.abs(u-8)+Math.abs(v-8);
+  if(Math.abs(a-4)<.6||Math.abs(a-1.5)<.5)return nz([230,190,90],3);return nz([170,40,44],4)});
+T.shade=tile((u,v)=>nz(mixc([255,236,190],[255,214,140],v/16),4));
+T.sandTop=tile((u,v)=>nz(mixc([216,196,140],[232,214,160],tn(u,v,.5,74)),4),.08);
+T.sandSide=tile((u,v)=>{const b=v%5;if(b<.4)return nz([180,158,104],3);return nz(mixc([214,192,136],[230,210,156],tn(u,v,.25,75)),4)});
+T.hayTop=tile((u,v)=>{const d=Math.hypot(u-8,v-8);if(Math.sin(d*2.2)>.6)return nz([170,140,40],5);return nz([214,186,70],6)});
+T.haySide=tile((u,v)=>{if(v>4&&v<5||v>11&&v<12)return nz([120,70,30],3);const s=Math.sin(u*3+tn(u,v,1,76)*4);return nz(s>.5?[196,164,52]:[222,194,80],6)});
+T.pumpkinTop=tile((u,v)=>{if(Math.hypot(u-8,v-8)<1.4)return nz([90,110,40],3);return nz([220,130,30],5)});
+T.pumpkinSide=tile((u,v)=>{const r=u%4;if(r<.5)return nz([170,90,20],4);return nz(mixc([226,136,30],[240,156,48],Math.sin(r/4*Math.PI)),5)});
+T.jackFace=tile((u,v)=>{const r=u%4,base=r<.5?[170,90,20]:[230,140,34];const eye=(Math.abs(u-5)+Math.abs(v-6)<1.6)||(Math.abs(u-11)+Math.abs(v-6)<1.6);
+  const mouth=v>9.5&&v<12&&u>3.5&&u<12.5&&!((v<10.5)&&(Math.floor(u)%3===0));if(eye||mouth)return [255,226,120];return nz(base,5)});
+T.lantern=tile((u,v)=>{if(u%5<.6||v<1.5||v>14.5)return nz([60,60,66],3);return nz(mixc([255,200,90],[255,236,170],1-Math.abs(u-8)/8),4)});
+T.stem=tile((u,v)=>nz([66,150,52],6));
+T.petalR=tile((u,v)=>Math.hypot(u-8,v-8)<2?[250,210,60]:nz([214,40,52],6));
+T.petalY=tile((u,v)=>Math.hypot(u-8,v-8)<2?[150,96,30]:nz([250,214,52],6));
 const atlasData=actx.getImageData(0,0,AW,AH).data;
 
 /* ============================ blocks ============================ */
@@ -187,7 +210,16 @@ const DOOR=def('Door',[T.planks,T.doorLow,T.planks],{door:1}),DOORTOP=def('Door 
   BED=def('Bed',[T.bedTop,T.bedSide,T.planks],{bed:1}),TABLE=def('Table',T.planks),CHAIR=def('Chair',T.planks),
   SHELF=def('Bookshelf',[T.planks,T.shelf,T.planks]),CABINET=def('Cabinet',[T.planks,T.cabinet,T.planks]);
 const FRAME=def('Item frame',T.frame),STAND=def('Armour stand',T.planks),STANDTOP=def('Armour stand (top)',T.planks,{noPick:1});
+const SANDSTONE=def('Sandstone',[T.sandTop,T.sandSide,T.sandTop]),HAY=def('Hay bale',[T.hayTop,T.haySide,T.hayTop]),
+  PUMPKIN=def('Pumpkin',[T.pumpkinTop,T.pumpkinSide,T.pumpkinTop]),JACKO=def('Jack o’lantern',[T.pumpkinTop,T.jackFace,T.pumpkinTop],{glow:1}),
+  LANTERN=def('Lantern',T.lantern,{glow:1}),FLOWER_R=def('Red flower',T.petalR),FLOWER_Y=def('Yellow flower',T.petalY);
+// the Furniture Mod
+const SOFA=def('Sofa',T.fabric,{mod:'furniture'}),COFFEE=def('Coffee table',T.planks,{mod:'furniture'}),FLAMP=def('Floor lamp',T.shade,{glow:1,mod:'furniture'}),
+  PLANT=def('Potted plant',T.leaves,{mod:'furniture'}),RUG=def('Rug',T.rug,{mod:'furniture'}),TV=def('TV',T.darkMetal,{mod:'furniture'}),
+  FRIDGE=def('Fridge',[T.fridge,T.fridge,T.fridge],{mod:'furniture'}),STOVE=def('Stove',[T.stoveTop,T.stoveSide,T.darkMetal],{mod:'furniture'}),
+  COUNTER=def('Kitchen counter',[T.marble,T.cabinet,T.planks],{mod:'furniture'});
 const PASS=new Uint8Array(256);PASS[RIFT]=PASS[WATER]=1;// blocks you walk through
+PASS[FLOWER_R]=PASS[FLOWER_Y]=PASS[RUG]=1;
 const LIGHTER=100,LAUNCHER=101,EGG0=110;// spawn eggs: EGG0 + mob type
 const BLASTER=120,ROCKETL=121,CAR=122,JETPACK=123,FIREWORK=124;// mod items
 const SWORD0=130,ARMOR0=140;// swords: stone, iron, diamond; armour: iron, gold, diamond × helmet, chestplate, leggings, boots
@@ -215,7 +247,20 @@ const SB=[[0,0,0,1,1,1],[0,0,0,1,.5,1],[0,.5,0,1,1,1],[0,0,0,.5,1,1],[.5,0,0,1,1
   const f=.0625,a=.125,b=.875;SB.push([0,a,a,f,b,b],[1-f,a,a,1,b,b],[a,a,0,b,b,f],[a,a,1-f,b,b,1],[.375,0,.375,.625,1,.625],[.375,0,.375,.625,.75,.625])}
 // furniture made of several boxes (the collision box above stays one simple box)
 const legs=(a,b,h)=>[[a,0,a,a+b,h,a+b],[1-a-b,0,a,1-a,h,a+b],[a,0,1-a-b,a+b,h,1-a],[1-a-b,0,1-a-b,1-a,h,1-a]];
-const MODELS=[];MODELS[25]=[[.125,0,.125,.875,.0625,.875],[.4375,.0625,.4375,.5625,1,.5625]];MODELS[26]=[[.4375,0,.4375,.5625,.75,.5625],[.0625,.5,.4375,.9375,.625,.5625]];MODELS[15]=[[0,.1875,0,1,.5625,1],...legs(0,.125,.1875)];MODELS[16]=[[0,.8125,0,1,1,1],...legs(.0625,.125,.8125)];
+const MODELS=[];MODELS[25]=[[.125,0,.125,.875,.0625,.875],[.4375,.0625,.4375,.5625,1,.5625]];MODELS[26]=[[.4375,0,.4375,.5625,.75,.5625],[.0625,.5,.4375,.9375,.625,.5625]];
+// 27-30 sofa (back at -x,+x,-z,+z), 31 coffee table, 32 floor lamp, 33 potted plant, 34 rug, 35-38 TV (screen at -x,+x,-z,+z), 39 lantern, 40 flower
+// a model box may carry a 7th number: the tile it uses instead of the block's own
+{const P=(...b)=>SB.push(b);for(let k=0;k<4;k++)P(0,0,0,1,.5,1);P(0,0,0,1,.5,1);P(.25,0,.25,.75,1,.75);P(.25,0,.25,.75,.95,.75);P(0,0,0,1,.0625,1);
+  for(let k=0;k<4;k++)P(k<2?.375:.0625,0,k<2?.0625:.375,k<2?.625:.9375,.8,k<2?.9375:.625);P(.3125,0,.3125,.6875,.625,.6875);P(.3125,0,.3125,.6875,.8,.6875)}
+{const side=[[0,0,0,.25,.95,1],[.75,0,0,1,.95,1],[0,0,0,1,.95,.25],[0,0,.75,1,.95,1]],arms=k=>k<2?[[0,0,0,1,.7,.15],[0,0,.85,1,.7,1]]:[[0,0,0,.15,.7,1],[.85,0,0,1,.7,1]];
+  for(let k=0;k<4;k++)MODELS[27+k]=[[0,.1,0,1,.45,1],side[k],...arms(k),...legs(.05,.1,.1).map(b=>[...b,T.planks])];
+  MODELS[31]=[[.0625,.375,.0625,.9375,.5,.9375],...legs(.125,.1,.375)];
+  MODELS[32]=[[.3,0,.3,.7,.08,.7,T.darkMetal],[.46,.08,.46,.54,.72,.54,T.darkMetal],[.25,.7,.25,.75,1,.75]];
+  MODELS[33]=[[.28,0,.28,.72,.4,.72,T.terracotta],[.2,.4,.2,.8,.95,.8]];
+  const scr=[[.34,.16,.12,.375,.74,.88],[.625,.16,.12,.66,.74,.88],[.12,.16,.34,.88,.74,.375],[.12,.16,.625,.88,.74,.66]];
+  for(let k=0;k<4;k++){const b=SB[35+k];MODELS[35+k]=[[.4375,0,.4375,.5625,.1,.5625],[b[0],.1,b[2],b[3],.8,b[5]],[...scr[k],T.screen]]}
+  MODELS[39]=[[.3125,0,.3125,.6875,.5,.6875],[.375,.5,.375,.625,.625,.625,T.darkMetal]];
+  MODELS[40]=[[.4375,0,.4375,.5625,.55,.5625,T.stem],[.3125,.5,.3125,.6875,.8,.6875]]}MODELS[15]=[[0,.1875,0,1,.5625,1],...legs(0,.125,.1875)];MODELS[16]=[[0,.8125,0,1,1,1],...legs(.0625,.125,.8125)];
 [[.125,.625,.125,.25,1,.875],[.75,.625,.125,.875,1,.875],[.125,.625,.125,.875,1,.25],[.125,.625,.75,.875,1,.875]].forEach((bk,k)=>MODELS[17+k]=[[.125,.5,.125,.875,.625,.875],...legs(.125,.125,.5),bk]);
 const C=W/2,FLAT=BASE+20,SEA=BASE+15;
 // infinite worlds: the arrays hold a W × D window whose corner sits at OX,OZ in the endless world.
@@ -264,21 +309,24 @@ function tree(x,h,z,bio,gx=x,gz=z){if(bio==='desert'){const t=2+(hash(gx,gz+5)*3
   if(bio==='snow')wset(x,h+th+2,z,LEAVES);for(let y=1;y<=th;y++)wset(x,h+y,z,LOG)}
 // a rift portal: obsidian frame with rift blocks inside, facing +z
 function portal(x,y,z){for(let dy=0;dy<5;dy++)for(let dx=0;dx<4;dx++){const edge=dx===0||dx===3||dy===0||dy===4;wset(x+dx,y+dy,z,edge?OBSIDIAN:RIFT)}}
-let villages=[],cities=[],city=null;
+let villages=[],cities=[],city=null,extras=[];
 // which structures generate: a Create World choice, saved with the world (multiplayer worlds have all of them)
-let structures={village:true,city:true,castle:true};
-const ALL_STRUCTS={village:true,city:true,castle:true};
+let structures={village:true,city:true,castle:true,extra:true};
+const ALL_STRUCTS={village:true,city:true,castle:true,extra:true};
 const structOn=k=>room?true:!!structures[k];
-function generate(){inf=false;OX=OZ=0;deco.clear();world.fill(0);shapes.fill(0);villages=[];cities=[];city=null;genUnderworld();
+function generate(){inf=false;OX=OZ=0;deco.clear();world.fill(0);shapes.fill(0);villages=[];cities=[];city=null;extras=[];genUnderworld();
   const HM=new Int16Array(W*D),BI=new Array(W*D);
   for(let z=0;z<D;z++)for(let x=0;x<W;x++){const h=heightAt(x,z),b=biomeAt(x,z);HM[x+z*W]=h;BI[x+z*W]=b;surfaceColumn(x,z,h,b)}
   if(structOn('village'))genVillages(HM,BI);
   if(structOn('city'))genCity(HM,BI);
+  if(structOn('extra'))genExtras(HM,BI);
   for(let z=3;z<D-3;z++)for(let x=3;x<W-3;x++){const b=BI[x+z*W],h=HM[x+z*W],p=b==='forest'?.035:b==='desert'?.006:b==='snow'?.012:.009;
     if(shash(x*3+7,z*5+1)>=p||Math.hypot(x-C,z-C)<=24||h<=SEA+1||h>=BASE+36)continue;
     if(villages.some(v=>Math.max(Math.abs(x-v.x),Math.abs(z-v.z))<VR()+3))continue;
     if(cities.some(c=>Math.max(Math.abs(x-c.x),Math.abs(z-c.z))<c.R+4))continue;
+    if(extras.some(e=>Math.max(Math.abs(x-e.x),Math.abs(z-e.z))<11))continue;
     tree(x,h,z,b,x+SX,z+SZ)}
+  for(let z=2;z<D-2;z++)for(let x=2;x<W-2;x++)decorate(x,z,x,z,HM[x+z*W],BI[x+z*W]);
   spawnArea(false)}
 // the TNT test buildings around spawn, the rift portal and its twin below, and the Empire Castle
 function spawnArea(flat){const g=FLAT+1;
@@ -298,7 +346,7 @@ function spawnArea(flat){const g=FLAT+1;
 function undergroundPortal(x,z){let f=BASE-3;while(f>2&&world[idx(x+1,f,z)])f--;while(f>1&&!world[idx(x+1,f-1,z)])f--;
   for(let dz=-2;dz<=3;dz++)for(let dx=-1;dx<=4;dx++){for(let y=f;y<f+6;y++)wset(x+dx,y,z+dz,0);wset(x+dx,f-1,z+dz,ASH)}
   portal(x,f,z)}
-function flatWorld(){inf=false;OX=OZ=0;deco.clear();world.fill(0);shapes.fill(0);villages=[];cities=[];city=null;genUnderworld();
+function flatWorld(){inf=false;OX=OZ=0;deco.clear();world.fill(0);shapes.fill(0);villages=[];cities=[];city=null;extras=[];genUnderworld();
   for(let z=0;z<D;z++)for(let x=0;x<W;x++)for(let y=BASE;y<=FLAT;y++)world[idx(x,y,z)]=y<FLAT-3?STONE:y<FLAT?DIRT:GRASS;
   if(structOn('city'))genCity(null,null);
   spawnArea(true)}
@@ -331,6 +379,9 @@ function regionSites(rx,rz){const key=rx+','+rz;if(siteCache.has(key))return sit
     if(!far(vx,vz,VRr+40)||out.some(o=>Math.max(Math.abs(o.x-vx),Math.abs(o.z-vz))<o.r+VRr+4))continue;
     let lo=1e9,hi=-1e9,ok=true;for(let dz=-VRr+1;dz<=VRr-1;dz+=3)for(let dx=-VRr+1;dx<=VRr-1;dx+=3){const h=heightAt(vx+dx,vz+dz);lo=Math.min(lo,h);hi=Math.max(hi,h);if(h<=SEA+1)ok=false}
     if(!ok||hi-lo>7)continue;const b=biomeAt(vx,vz);out.push({t:'village',x:vx,z:vz,g:Math.round((lo+hi)/2),kind:b==='desert'?'desert':b==='snow'?'snow':'grass',r:VRr+1})}
+  if(infSt.extra&&infKind==='island')for(let k=0;k<2;k++){const ex=rx*REG+12+Math.floor(shash(rx*13+k*7,rz*3+41)*(REG-24)),ez=rz*REG+12+Math.floor(shash(rx*3+19,rz*17+k*5)*(REG-24));
+    if(!far(ex,ez,48)||out.some(o=>Math.max(Math.abs(o.x-ex),Math.abs(o.z-ez))<o.r+12))continue;
+    const t=extraType(ex,ez,heightAt,biomeAt,shash(ex*3,ez*7));if(t)out.push({t:'extra',type:t.type,x:ex,z:ez,g:t.g,r:9})}
   siteCache.set(key,out);return out}
 function sitesIn(gx0,gz0,gx1,gz1){const out=[];for(let rz=Math.floor(gz0/REG);rz<=Math.floor(gz1/REG);rz++)for(let rx=Math.floor(gx0/REG);rx<=Math.floor(gx1/REG);rx++)out.push(...regionSites(rx,rz));return out}
 // generate one 16 × 16 chunk column of an infinite world
@@ -339,15 +390,17 @@ function infChunk(cx,cz){const x0=cx*CS,z0=cz*CS,x1=x0+CS,z1=z0+CS;CLIP=[x0,z0,x
     if(fd>=FAR)farColumn(x,z,gx,gz);else if(infKind==='flat')for(let y=BASE;y<=FLAT;y++)world[idx(x,y,z)]=y<FLAT-3?STONE:y<FLAT?DIRT:GRASS;else surfaceColumn(x,z,heightAt(gx,gz),biomeAt(gx,gz))}
   const near=sitesIn(x0+OX-34,z0+OZ-34,x1+OX+34,z1+OZ+34);
   for(const st of near){const lx=st.x-OX,lz=st.z-OZ;if(lx+st.r<x0||lx-st.r>=x1||lz+st.r<z0||lz-st.r>=z1)continue;
+    if(st.t==='extra'){buildExtra(st.type,lx,lz,st.g,st.x,st.z);continue}
     if(st.t==='city'){const n=cities.length,k='c'+st.x+','+st.z;buildCity(lx,lz,st.g,st.R,st.x,st.z);if(cities.slice(0,n).some(c=>c.key===k))cities.length=n;else cities[n].key=k}
     else{const n=villages.length,k=st.x+','+st.z;buildVillage(lx,lz,st.g,st.kind,st.x,st.z);if(villages.slice(0,n).some(v=>v.key===k))villages.length=n;else villages[n].key=k}}
   if(infKind==='island')for(let z=z0-2;z<z1+2;z++)for(let x=x0-2;x<x1+2;x++){const gx=x+OX,gz=z+OZ;if(shash(gx*3+7,gz*5+1)>=.035||Math.max(Math.abs(gx),Math.abs(gz))>=FAR-3)continue;
     const b=biomeAt(gx,gz),h=heightAt(gx,gz),p=b==='forest'?.035:b==='desert'?.006:b==='snow'?.012:.009;
     if(shash(gx*3+7,gz*5+1)>=p||Math.hypot(gx-C,gz-C)<=24||h<=SEA+1||h>=BASE+36)continue;
     if(near.some(st=>Math.max(Math.abs(gx-st.x),Math.abs(gz-st.z))<st.r+3))continue;tree(x,h,z,b,gx+SX,gz+SZ)}
+  if(infKind==='island')for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){const gx=x+OX,gz=z+OZ;if(Math.max(Math.abs(gx),Math.abs(gz))<FAR&&shash(gx*7+3,gz*11+5)<.03)decorate(x,z,gx,gz,heightAt(gx,gz),biomeAt(gx,gz))}
   CLIP=null}
 function infGenerate(kind){deco.clear();inf=true;infKind=kind==='flat'?'flat':'island';OX=OZ=0;infSt={...structures};infStore.clear();infEdited.clear();infVill.clear();siteCache.clear();
-  world.fill(0);shapes.fill(0);villages=[];cities=[];city=null;
+  world.fill(0);shapes.fill(0);villages=[];cities=[];city=null;extras=[];
   for(let cz=0;cz<D/CS;cz++)for(let cx=0;cx<W/CS;cx++)infChunk(cx,cz);
   spawnArea(infKind==='flat');
   // spawn's buildings, portal and castle can't be regenerated, so their chunks always count as changed
@@ -361,7 +414,7 @@ function infVillagers(){for(const v of villages)if(v.key&&!infVill.has(v.key)&&v
   for(const c of cities)if(c.key&&!infVill.has(c.key)&&c.x>12&&c.z>12&&c.x<W-12&&c.z<D-12){infVill.add(c.key);spawnCityFolk(c)}}
 // teleport far across an infinite world: rebuild the whole window around the new spot
 function infJump(gx,gz){const nc=W/CS,ox=OX,oz=OZ;for(let cz=0;cz<nc;cz++)for(let cx=0;cx<nc;cx++){const k=ckey(cx,cz);if(infEdited.has(k))infStore.set(k,packCol(cx,cz))}
-  OX=Math.round((gx-C)/CS)*CS;OZ=Math.round((gz-C)/CS)*CS;villages=[];cities=[];city=null;clearEntities();undo=[];lastBoomAct=null;
+  OX=Math.round((gx-C)/CS)*CS;OZ=Math.round((gz-C)/CS)*CS;villages=[];cities=[];city=null;extras=[];clearEntities();undo=[];lastBoomAct=null;
   for(let cz=0;cz<nc;cz++)for(let cx=0;cx<nc;cx++){const k=ckey(cx,cz);if(infStore.has(k)){unpackCol(cx,cz,infStore.get(k));infStore.delete(k)}else infChunk(cx,cz)}
   if(spawnPt){spawnPt.x+=ox-OX;spawnPt.z+=oz-OZ}dirtyAll();infVillagers()}
 // slide the window by dx,dz blocks (whole chunks, one axis at a time)
@@ -464,6 +517,65 @@ function genCastle(){const x0=C-24,x1=C,z0=C+1,z1=C+25,fl=6,top=BASE-3;
   for(let x=C-13;x<=C-11;x++)wset(x,fl+1,kz0+3,GOLD);wset(C-12,fl+2,kz0+4,GOLD);wset(C-12,fl+3,kz0+4,GOLD);// the throne
   for(const [lx,lz] of [[C-20,C+5],[C-4,C+5],[C-20,C+13],[C-4,C+13]]){for(let y=fl+1;y<=fl+3;y++)wset(lx,y,lz,OBSIDIAN);wset(lx,fl+4,lz,LAMP)}}
 
+/* ---------- more structures: pyramids, igloos, windmills, lighthouses, shipwrecks, ruins, wizard towers ---------- */
+// what fits at x,z: shipwrecks sink in deep water, lighthouses stand on coasts, the rest follows the biome
+function extraType(x,z,hAt,bAt,rnd){const h=hAt(x,z);if(h<=SEA-3)return {type:'shipwreck',g:h};if(h<=SEA+1)return null;
+  let lo=1e9,hi=-1e9;for(let dz=-6;dz<=6;dz+=3)for(let dx=-6;dx<=6;dx+=3){const v=hAt(x+dx,z+dz);lo=Math.min(lo,v);hi=Math.max(hi,v)}
+  if(hi-lo>5||lo<=SEA)return null;const g=Math.round((lo+hi)/2),b=bAt(x,z);
+  if([[12,0],[-12,0],[0,12],[0,-12]].some(([a,c])=>hAt(x+a,z+c)<=SEA)&&rnd<.7)return {type:'lighthouse',g};
+  if(b==='desert')return {type:'pyramid',g};if(b==='snow')return {type:'igloo',g};
+  if(b==='forest')return {type:rnd<.5?'wizard':'ruins',g};return {type:rnd<.5?'windmill':'ruins',g}}
+function genExtras(HM,BI){const want=W===128?4:W===256?10:18,hAt=(a,b)=>HM[clamp(a,0,W-1)+clamp(b,0,D-1)*W],bAt=(a,b)=>BI[clamp(a,0,W-1)+clamp(b,0,D-1)*W];let tries=0,n=0;
+  while(n<want&&tries++<600){const x=10+Math.floor(shash(tries*3+1,977)*(W-20)),z=10+Math.floor(shash(977,tries*5+2)*(D-20));
+    if(Math.hypot(x-C,z-C)<36||villages.some(v=>Math.max(Math.abs(x-v.x),Math.abs(z-v.z))<v.R+12)||cities.some(c=>Math.max(Math.abs(x-c.x),Math.abs(z-c.z))<c.R+12)||extras.some(e=>Math.hypot(e.x-x,e.z-z)<24))continue;
+    const t=extraType(x,z,hAt,bAt,shash(x*3,z*7));if(!t)continue;buildExtra(t.type,x,z,t.g);n++}}
+function buildExtra(t,x,z,g,gx=x,gz=z){extras.push({x,z,t});const R=(a,b)=>shash(gx*7+a,gz*13+b),ring=(dx,dz)=>Math.hypot(dx,dz);
+  const ground=(r,top,mat)=>{for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){const xx=x+dx,zz=z+dz;
+      for(let y=g-1;y>BASE+1;y--){const id=get(xx,y,zz);if(id&&id!==WATER&&id!==LEAVES&&id!==LOG)break;wset(xx,y,zz,mat)}if(top)wset(xx,g,zz,top)}},
+    clear=(r,h)=>{for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++)for(let y=g+1;y<=g+h;y++)wset(x+dx,y,z+dz,0)},
+    door=(dx,dz,sh)=>{wset(x+dx,g+1,z+dz,DOOR,sh);wset(x+dx,g+2,z+dz,DOORTOP,sh)};
+  switch(t){
+    case 'pyramid':ground(7,SANDSTONE,SANDSTONE);clear(7,12);
+      for(let L=0;L<8;L++){const s=7-L;for(let dz=-s;dz<=s;dz++)for(let dx=-s;dx<=s;dx++)wset(x+dx,g+1+L,z+dz,L===7?GOLD:(L%3===1&&(Math.abs(dx)===s||Math.abs(dz)===s)?TERRA:SANDSTONE))}
+      for(let y=g+1;y<=g+3;y++)for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++)wset(x+dx,y,z+dz,0);// the treasure chamber
+      for(let dz=-7;dz<=-3;dz++)for(let y=g+1;y<=g+2;y++)wset(x,y,z+dz,0);
+      wset(x,g+4,z,LAMP);wset(x-2,g+1,z+2,GOLD);wset(x+2,g+1,z+2,GOLD);wset(x,g+1,z+2,CABINET);wset(x-2,g+1,z-2,LANTERN,39);wset(x+2,g+1,z-2,LANTERN,39);
+      for(let dx=-1;dx<=1;dx++)wset(x+dx,g-1,z,TNT);break;// the old trap under the floor
+    case 'igloo':ground(5,SNOW,SNOW);clear(5,7);
+      for(let dy=0;dy<=5;dy++)for(let dz=-5;dz<=5;dz++)for(let dx=-5;dx<=5;dx++){const d=Math.hypot(dx,dy*1.1,dz);if(d<=4.4)wset(x+dx,g+1+dy,z+dz,d>3.4?SNOW:0)}
+      for(let dz=-4;dz<=-3;dz++)for(let y=g+1;y<=g+2;y++)wset(x,y,z+dz,0);for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++)if(ring(dx,dz)<3.4)wset(x+dx,g,z+dz,ICE);
+      wset(x+2,g+1,z+1,BED,15);wset(x-2,g+1,z+1,LANTERN,39);wset(x,g+1,z+2,CABINET);break;
+    case 'windmill':ground(3,COBBLE,COBBLE);clear(3,13);
+      for(let y=g+1;y<=g+9;y++)for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const e=Math.abs(dx)===2||Math.abs(dz)===2,c=Math.abs(dx)===2&&Math.abs(dz)===2;
+        wset(x+dx,y,z+dz,!e?0:c?LOG:((y-g)%4===3&&(dx===0||dz===0))?GLASS:y<=g+4?COBBLE:PLANKS)}
+      for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++)wset(x+dx,g+10,z+dz,BRICK);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)wset(x+dx,g+11,z+dz,BRICK);wset(x,g+12,z,BRICK,1);
+      door(0,-2,9);wset(x,g+8,z-3,LOG);// the sails turn on a log hub
+      for(let k=1;k<=5;k++){for(const [a,b] of [[k,0],[-k,0],[0,k],[0,-k]]){wset(x+a,g+8+b,z-3,k===1?PLANKS:CONCRETE[0]);const o=a?[0,a>0?-1:1]:[b>0?1:-1,0];if(k>1)wset(x+a+o[0],g+8+b+o[1],z-3,PLANKS)}}
+      wset(x+3,g+1,z+1,HAY);wset(x+3,g+1,z+2,HAY);wset(x+3,g+2,z+1,HAY);wset(x-3,g+1,z+2,HAY);wset(x,g+4,z,LANTERN,39);break;
+    case 'lighthouse':ground(4,STONEBRICK,STONEBRICK);clear(4,22);
+      for(let y=g+1;y<=g+16;y++)for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){const d=ring(dx,dz);if(d>2.6)continue;wset(x+dx,y,z+dz,d>1.6?(Math.floor((y-g-1)/3)%2?CONCRETE[1]:CONCRETE[0]):0)}
+      door(0,-2,9);for(let dz=-4;dz<=4;dz++)for(let dx=-4;dx<=4;dx++)if(ring(dx,dz)<=3.6)wset(x+dx,g+17,z+dz,STONEBRICK,1);
+      for(let y=g+18;y<=g+19;y++)for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const d=ring(dx,dz);if(d<.5)wset(x+dx,y,z+dz,LAMP);else if(d<=1.6)wset(x+dx,y,z+dz,GLASS)}
+      for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++)if(ring(dx,dz)<=1.6)wset(x+dx,g+20,z+dz,CONCRETE[1]);wset(x,g+21,z,CONCRETE[1],1);break;
+    case 'shipwreck':for(let dx=-6;dx<=6;dx++){const w=Math.abs(dx)>=5?1:2;for(let dz=-w;dz<=w;dz++){if(R(dx,dz)<.15)continue;
+        const side=Math.abs(dz)===w||Math.abs(dx)===6;wset(x+dx,g+1,z+dz,PLANKS);if(side)for(let y=g+2;y<=g+3-(dx>2?1:0);y++)if(R(dx*3+y,dz)>.2)wset(x+dx,y,z+dz,y===g+3?LOG:PLANKS)}}
+      {const mh=3+Math.floor(R(5,5)*5);for(let y=g+2;y<=g+1+mh;y++)wset(x,y,z,LOG);if(mh>5)for(let k=-2;k<=2;k++)wset(x,g+mh,z+k,LOG)}
+      wset(x+3,g+2,z,CABINET);wset(x-3,g+2,z,GOLD);wset(x-4,g+2,z+1,GOLD);break;
+    case 'ruins':for(let i=0;i<8;i++){const a=i/8*6.283,px=x+Math.round(Math.cos(a)*6),pz=z+Math.round(Math.sin(a)*6),hgt=2+Math.floor(R(i,1)*5);
+        for(let y=g-2;y<=g;y++)if(!get(px,y,pz))wset(px,y,pz,COBBLE);for(let y=g+1;y<=g+hgt;y++)wset(px,y,pz,R(i,y)<.4?MOSSY:STONEBRICK);
+        if(R(i,9)<.5)wset(px+(R(i,3)<.5?1:-1),g+1,pz+(R(i,4)<.5?1:-1),R(i,5)<.5?MOSSY:COBBLE,1)}
+      for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)wset(x+dx,g+1,z+dz,STONEBRICK,1);wset(x,g+1,z,STONEBRICK);wset(x,g+2,z,GOLD);
+      wset(x-1,g+2,z-1,LANTERN,39);wset(x+1,g+2,z+1,LANTERN,39);break;
+    case 'wizard':ground(4,STONEBRICK,STONEBRICK);clear(4,22);
+      for(let y=g+1;y<=g+14;y++)for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){const d=ring(dx,dz);if(d>3.2)continue;
+        if(d>2.2)wset(x+dx,y,z+dz,(y-g)%4===0?OBSIDIAN:((y-g)%4===2&&(dx===0||dz===0))?GLASS:QUARTZ);
+        else if(d>1.4&&y<=g+2&&R(dx*5+y,dz)<.7)wset(x+dx,y,z+dz,SHELF);else wset(x+dx,y,z+dz,0)}
+      for(let L=0;L<6;L++){const r=3.6-L*.62;for(let dz=-4;dz<=4;dz++)for(let dx=-4;dx<=4;dx++)if(ring(dx,dz)<=r)wset(x+dx,g+15+L,z+dz,CONCRETE[6])}wset(x,g+21,z,LAMP);
+      door(0,-3,9);wset(x,g+1,z,TABLE,16);wset(x,g+2,z,LANTERN,39);wset(x+1,g+1,z+1,EMBER);wset(x-1,g+1,z+1,EMBER);for(let y=g+5;y<=g+13;y+=4)wset(x,y,z,LAMP);break}}
+// flowers and the odd pumpkin on open grass
+function decorate(x,z,gx,gz,h,b){if((b!=='plains'&&b!=='forest')||get(x,h,z)!==GRASS||get(x,h+1,z))return;const r=shash(gx*7+3,gz*11+5);
+  if(r<.02)wset(x,h+1,z,shash(gx,gz*3)<.5?FLOWER_R:FLOWER_Y,40);else if(r<.022)wset(x,h+1,z,PUMPKIN)}
+
 /* ---------- villages (Villagers Mod) ---------- */
 // big villages (a wall ring and 16 plots) on big and infinite worlds, compact ones (4 homes and a wall) on 128 maps
 const VR=()=>inf||W>128?17:11;
@@ -517,7 +629,7 @@ function buildHouse(t,hx,hz,g,ddx,ddz,kind){const desert=kind==='desert',wall=de
         if((Math.abs(dx)===2||Math.abs(dz)===2)&&(dx+dz)%2===0)wset(hx+dx,g+10,hz+dz,STONEBRICK)}
       wset(hx,g+10,hz,LAMP);door();at(-1,1,BED,15);return true;
     case 'farm':for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const e=Math.abs(dx)===2||Math.abs(dz)===2;
-        if(e){wset(hx+dx,g,hz+dz,LOG);continue}if(dx===0){wset(hx+dx,g,hz+dz,WATER);continue}wset(hx+dx,g,hz+dz,DIRT);wset(hx+dx,g+1,hz+dz,desert?CACTUS:LEAVES,desert?0:1)}
+        if(e){wset(hx+dx,g,hz+dz,LOG);if(dx===2&&dz===2){wset(hx+dx,g+1,hz+dz,HAY);wset(hx+dx,g+2,hz+dz,HAY)}else if(dx===-2&&dz===2)wset(hx+dx,g+1,hz+dz,PUMPKIN);continue}if(dx===0){wset(hx+dx,g,hz+dz,WATER);continue}wset(hx+dx,g,hz+dz,DIRT);wset(hx+dx,g+1,hz+dz,desert?CACTUS:LEAVES,desert?0:1)}
       return false}
   return false}
 
@@ -551,9 +663,9 @@ function loadSP(id){importLegacySave();let d=null;
   else{const l=listWorlds().filter(w=>w.size===W).sort((a,b)=>(b.at||0)-(a.at||0));
     if(l.length){d=loadWorldFile(l[0].id);if(d)curWorld={id:l[0].id,name:str(l[0].name,24)||'My world'}}}}catch(e){}
   if(!d)return false;let dy=0;
-  if(d.v===3){if(d.size!==W||d.h!==H||!unrleAll(d.w))return false;inf=false;OX=OZ=0;villages=[];cities=[];city=null;const q=d.inf;
+  if(d.v===3){if(d.size!==W||d.h!==H||!unrleAll(d.w))return false;inf=false;OX=OZ=0;villages=[];cities=[];city=null;extras=[];const q=d.inf;
     if(q&&typeof q==='object'&&Number.isInteger(q.ox)&&Number.isInteger(q.oz)&&q.ox%CS===0&&q.oz%CS===0){inf=true;infKind=q.k==='flat'?'flat':'island';OX=q.ox;OZ=q.oz;
-      const st=q.st||{};infSt={village:!!st.village,city:!!st.city,castle:!!st.castle};infStore.clear();infEdited.clear();infVill.clear();siteCache.clear();
+      const st=q.st||{};infSt={village:!!st.village,city:!!st.city,castle:!!st.castle,extra:st.extra!==false};infStore.clear();infEdited.clear();infVill.clear();siteCache.clear();
       if(Array.isArray(q.e))for(const k of q.e)if(typeof k==='string')infEdited.add(k);
       if(Array.isArray(q.s))for(const a of q.s)if(Array.isArray(a)&&typeof a[0]==='string'&&typeof a[1]==='string')infStore.set(a[0],a[1]);
       if(Array.isArray(q.v))for(const k of q.v)if(typeof k==='string')infVill.add(k)}}
@@ -611,9 +723,9 @@ function buildChunk(ch){
   const nb=()=>({p:[],u:[],c:[],i:[]}),o=nb(),gl=nb(),lm=nb(),x0=ch.cx*CS,z0=ch.cz*CS,ao=[3,3,3,3];
   for(let y=0;y<H;y++)for(let z=z0;z<z0+CS;z++)for(let x=x0;x<x0+CS;x++){
     const i=x+z*W+y*W*D,id=world[i];if(!id)continue;const b=B[id],bb=SB[shapes[i]],md=MODELS[shapes[i]];
-    if(md){const A=b.glass?gl:o;for(const q of md)for(let fi=0;fi<6;fi++){const F=FACES[fi],a=F.a;// furniture: every box, flat shaded
+    if(md){const A=b.glow?lm:b.glass?gl:o;for(const q of md)for(let fi=0;fi<6;fi++){const F=FACES[fi],a=F.a;// furniture: every box, flat shaded
         if(F.d[a]<0?q[a]===0:q[a+3]===1){const nx=x+F.d[0],ny=y+F.d[1],nz2=z+F.d[2],n=get(nx,ny,nz2);if(n&&shp(nx,ny,nz2)===0&&!B[n].glass)continue}
-        const tl=b.t[F.f],tc=tl%COLS,tr=(tl/COLS)|0,n0=A.p.length/3,sh=F.s*.94;
+        const tl=q[6]!=null?q[6]:b.t[F.f],tc=tl%COLS,tr=(tl/COLS)|0,n0=A.p.length/3,sh=b.glow?1:F.s*.94;
         for(let k=0;k<4;k++){const v=F.v[k],lx=q[0]+v[0]*(q[3]-q[0]),ly=q[1]+v[1]*(q[4]-q[1]),lz=q[2]+v[2]*(q[5]-q[2]),uv=uvOf(fi,lx,ly,lz);A.p.push(x+lx,y+ly,z+lz);
           A.u.push((tc+clamp(uv[0],.003,.997))/COLS,1-(tr+1-clamp(uv[1],.003,.997))/ROWS);A.c.push(sh,sh,sh)}
         A.i.push(n0,n0+1,n0+2,n0+2,n0+1,n0+3)}continue}
@@ -1373,7 +1485,8 @@ const MODS=[
   {id:'jetpack',name:'Jetpack Mod',items:[JETPACK],desc:'Hold the jetpack and hold Space to fly up on a jet of flame.'},
   {id:'blackhole',name:'Black Hole TNT',items:[BHOLE],desc:'A TNT that opens a black hole. It swallows blocks, animals and pixels for four seconds, then blows up.'},
   {id:'villagers',name:'Villagers Mod',items:[EGG0+4],desc:'Adds the villager spawn egg. Villages come from Create World → Structures. Villagers wander, chat and talk out loud (text to speech). Hit one and it will ask you why. Right click a villager to talk.'},
-  {id:'fireworks',name:'Fireworks Mod',items:[FIREWORK],desc:'Click to launch fireworks. Every one bursts in its own colours.'}];
+  {id:'fireworks',name:'Fireworks Mod',items:[FIREWORK],desc:'Click to launch fireworks. Every one bursts in its own colours.'},
+  {id:'furniture',name:'Furniture Mod',items:[SOFA,COFFEE,FLAMP,PLANT,RUG,TV,FRIDGE,STOVE,COUNTER],desc:'Sofas and TVs that turn to face you, coffee tables, glowing floor lamps, potted plants, rugs, fridges, stoves and kitchen counters.'}];
 const MOD_ITEMS={[BLASTER]:['Pixel blaster','guns'],[ROCKETL]:['Rocket launcher','guns'],[CAR]:['Car','cars'],[JETPACK]:['Jetpack','jetpack'],[FIREWORK]:['Firework','fireworks']};
 S.mods=S.mods&&typeof S.mods==='object'?{...S.mods}:{};
 const modOn=id=>S.mods[id]===true;// every mod starts switched off
@@ -1710,9 +1823,9 @@ $('#spContinue').onclick=()=>startGame('continue');
 for(const [b,k] of [['#spIsland','island'],['#spFlat','flat']])$(b).onclick=()=>openCreate(k);
 
 /* ---------- create world: pick the level data before the world opens ---------- */
-function openCreate(type){$('#cwType').value=type;$('#cwSize').value=W;$('#cwName').value='';for(const k of ['cwVillage','cwCity','cwCastle'])$('#'+k).checked=true;$('#cwInf').checked=false;$('#cwSeed').value='';show('createW');setTimeout(()=>$('#cwName').focus(),0)}
+function openCreate(type){$('#cwType').value=type;$('#cwSize').value=W;$('#cwName').value='';for(const k of ['cwVillage','cwCity','cwCastle','cwExtra'])$('#'+k).checked=true;$('#cwInf').checked=false;$('#cwSeed').value='';show('createW');setTimeout(()=>$('#cwName').focus(),0)}
 $('#cwCreate').onclick=()=>{const name=$('#cwName').value.trim().slice(0,24)||'New world',type=$('#cwType').value==='flat'?'flat':'island',size=+$('#cwSize').value,
-    structures={village:$('#cwVillage').checked,city:$('#cwCity').checked,castle:$('#cwCastle').checked},inf=$('#cwInf').checked,seed=seedFrom($('#cwSeed').value);
+    structures={village:$('#cwVillage').checked,city:$('#cwCity').checked,castle:$('#cwCastle').checked,extra:$('#cwExtra').checked},inf=$('#cwInf').checked,seed=seedFrom($('#cwSeed').value);
   if(size!==W){S.worldSize=size;saveS();try{localStorage.setItem('build:pendCreate',JSON.stringify({type,name,structures,inf,seed}))}catch(e){}
     tip('Loading a '+size+' × '+size+' world…');setTimeout(()=>{location.href=location.pathname+(LOCALNET?'?net=local':'')},400);return}
   startGame(type,{name,structures,inf,seed})};
@@ -1936,10 +2049,10 @@ function act(btn,repeat){const h=target,item=slots[sel];swing();
       for(let k=0;k<(brush?1:5);k++)spawnChip(x+.5+(Math.random()-.5)*1.1,y+.05,z+.5+(Math.random()-.5)*1.1,(Math.random()-.5)*1.2,.6+Math.random(),(Math.random()-.5)*1.2,.85,.85,.82,.35+Math.random()*.3,.07,2)}});
     if(cur.size)sfx.place();end()}}
 // doors, beds, tables and chairs: one at a time, turned to face you
-const FURN={[DOOR]:7,[BED]:15,[TABLE]:16,[CHAIR]:17,[FRAME]:21,[STAND]:25};
+const FURN={[DOOR]:7,[BED]:15,[TABLE]:16,[CHAIR]:17,[FRAME]:21,[STAND]:25,[SOFA]:27,[COFFEE]:31,[FLAMP]:32,[PLANT]:33,[RUG]:34,[TV]:35,[LANTERN]:39,[FLOWER_R]:40,[FLOWER_Y]:40};
 const PAIR={[DOOR]:[DOORTOP,1],[DOORTOP]:[DOOR,-1],[STAND]:[STANDTOP,1],[STANDTOP]:[STAND,-1]};
 function facing(){_d.copy(LOOK);return Math.abs(_d.x)>Math.abs(_d.z)?(_d.x>0?1:0):(_d.z>0?3:2)}// the side you look toward: 0 -x, 1 +x, 2 -z, 3 +z
-function placeFurn(id,h){const x=h.x+h.nx,y=h.y+h.ny,z=h.z+h.nz,f=facing(),sh=id===DOOR?7+(f^1):id===CHAIR?17+f:id===FRAME?21+(h.nx>0?0:h.nx<0?1:h.nz>0?2:3):FURN[id];
+function placeFurn(id,h){const x=h.x+h.nx,y=h.y+h.ny,z=h.z+h.nz,f=facing(),sh=id===DOOR?7+(f^1):id===CHAIR?17+f:id===SOFA?27+f:id===TV?35+(f^1):id===FRAME?21+(h.nx>0?0:h.nx<0?1:h.nz>0?2:3):FURN[id];
   if(id===FRAME&&h.ny){tip('Item frames go on walls');return}
   const free=(x,y,z)=>inb(x,y,z)&&(!get(x,y,z)||get(x,y,z)===WATER)&&!hitsPlayer(x,y,z,sh);
   const tall=id===DOOR||id===STAND;
@@ -2380,7 +2493,7 @@ function runCommand(line){const a=line.slice(1).trim().split(/\s+/),c=(a.shift()
   const num=(v,base)=>v==null?NaN:v[0]==='~'?base+(v.length>1?+v.slice(1):0):+v;
   switch(c){
     case 'help':case '?':say('Commands: /tp x y z · /time day|noon|night|midnight|0-24000 · /give item · /seed · /pos · '+
-      '/fill x1 y1 z1 x2 y2 z2 block · /summon mob [count] · /kill [mobs] · /spawnpoint · /fly · /armor off · /clear. ~ means where you are.');break;
+      '/fill x1 y1 z1 x2 y2 z2 block · /locate [structure] · /summon mob [count] · /kill [mobs] · /spawnpoint · /fly · /armor off · /clear. ~ means where you are.');break;
     case 'pos':say(`You are at ${Math.floor(P.x)+OX} ${Math.floor(P.y)} ${Math.floor(P.z)+OZ}`);break;
     case 'seed':say('Seed: '+(wseed||'0 (the classic world)'));break;
     case 'tp':case 'teleport':{let gx=num(a[0],P.x+OX),gy=num(a[1],P.y),gz=num(a[2],P.z+OZ);if(![gx,gy,gz].every(Number.isFinite)){say('Usage: /tp x y z');break}
@@ -2408,6 +2521,12 @@ function runCommand(line){const a=line.slice(1).trim().split(/\s+/),c=(a.shift()
     case 'spawnpoint':spawnPt={x:P.x,y:P.y,z:P.z,free:true};say('Respawn point set here');break;
     case 'fly':P.fly=!P.fly;P.vy=0;say(P.fly?'Flying':'Walking');break;
     case 'armor':case 'armour':if(/^(off|none|clear)$/i.test(a[0]||'')){P.armor=[0,0,0,0];say('Armour off')}else say('Armour: '+(P.armor.filter(Boolean).map(itemName).join(', ')||'none')+' · /armor off takes it off');break;
+    case 'locate':{const px=P.x+OX,pz=P.z+OZ,found=[];
+      if(inf){for(const st of sitesIn(px-1024,pz-1024,px+1024,pz+1024))found.push([st.t==='extra'?st.type:st.t,st.x,st.g,st.z])}
+      else{for(const v of villages)found.push(['village',v.x,v.g,v.z]);for(const c of cities)found.push(['city',c.x,c.g,c.z]);for(const e of extras)found.push([e.t,e.x,0,e.z])}
+      const want=(a[0]||'').toLowerCase(),best={};for(const f of found){if(want&&!f[0].startsWith(want))continue;const d=Math.hypot(f[1]-px,f[3]-pz);if(!best[f[0]]||d<best[f[0]].d)best[f[0]]={d,f}}
+      const ks=Object.keys(best);if(!ks.length){say(want?'No '+want+' nearby':'Nothing nearby');break}
+      say('Nearest: '+ks.map(k=>`${k} at ${best[k].f[1]} ${best[k].f[3]} (${Math.round(best[k].d)} blocks)`).join(' · ')+' · /tp there with /tp x ~ z');break}
     case 'clear':$('#chatlog').textContent='';break;
     default:say(`Unknown command /${c}. Type /help for the list.`)}}
 
@@ -2513,7 +2632,7 @@ if(pendCreate){localStorage.removeItem('build:pendCreate');setTimeout(()=>startG
 if(QS.get('room')&&QS.get('size'))setTimeout(()=>joinRoom(QS.get('room')),600);
 show(new URLSearchParams(location.search).get('room')?'mp':'title');
 requestAnimationFrame(frame);
-window.__build={P,S,world,shapes,get:get,get inf(){return inf},get OX(){return OX},get OZ(){return OZ},infStore,infEdited,infShift,infChunk,infJump,chunks,BORDER,FAR,useFrame,useStand,flushNet,runCommand,deco,get wseed(){return wseed},get cities(){return cities},FRAME,STAND,SWORD0,ARMOR0,DOOR,DOORTOP,BED,TABLE,CHAIR,SHELF,CABINET,get city(){return city},get villages(){return villages},explode,lit,remotes,get room(){return room},get mode(){return mode},get phigh(){return phigh},startGame,joinRoom,show,setBlock,idx,TNT,NUKE,MEGA,DRILL,SAND,GRAVEL,OBSIDIAN,mobs,spawnMob,flyers,get SK(){return SK},puppets,get target(){return target},
+window.__build={P,S,world,shapes,get:get,get inf(){return inf},get OX(){return OX},get OZ(){return OZ},infStore,infEdited,infShift,infChunk,infJump,chunks,BORDER,FAR,useFrame,useStand,flushNet,runCommand,deco,get wseed(){return wseed},get cities(){return cities},get extras(){return extras},buildExtra,SOFA,TV,FLOWER_R,FLOWER_Y,LANTERN,PUMPKIN,HAY,RUG,FRAME,STAND,SWORD0,ARMOR0,DOOR,DOORTOP,BED,TABLE,CHAIR,SHELF,CABINET,get city(){return city},get villages(){return villages},explode,lit,remotes,get room(){return room},get mode(){return mode},get phigh(){return phigh},startGame,joinRoom,show,setBlock,idx,TNT,NUKE,MEGA,DRILL,SAND,GRAVEL,OBSIDIAN,mobs,spawnMob,flyers,get SK(){return SK},puppets,get target(){return target},
   BHOLE,BLASTER,ROCKETL,CAR,JETPACK,FIREWORK,cars,carPuppets,rockets,holes,fireworks,spawnCar,enterCar,exitCar,get driving(){return driving},get slots(){return slots},
   select,fireBlaster,keys,get SKI(){return SKI},skinImgs,act,spawnLit,
   mods:{list:userMods,activate:activateMod,deactivate:deactivateMod,save:saveUserMods,active:activeMods}};
